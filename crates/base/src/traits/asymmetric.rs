@@ -225,15 +225,15 @@ pub trait PKE {
     ) -> Result<Self::Plaintext, Self::Error>;
 }
 
-pub trait Signature {
+pub trait SignatureScheme {
     type Signature: PartialEq + Serializable;
-    type VerificationKey: Serializable;
+    type VerifyingKey: PartialEq + Serializable;
     type SigningKey: ZeroizeOnDrop;
     type Error: std::error::Error;
 
     fn keygen(
         rng: &mut impl CryptoRngCore,
-    ) -> Result<(Self::SigningKey, Self::VerificationKey), Self::Error>;
+    ) -> Result<(Self::SigningKey, Self::VerifyingKey), Self::Error>;
 
     fn sign(
         sk: &Self::SigningKey,
@@ -242,19 +242,19 @@ pub trait Signature {
     ) -> Result<Self::Signature, Self::Error>;
 
     fn verify(
-        vk: &Self::VerificationKey,
+        vk: &Self::VerifyingKey,
         msg: &[u8],
         sig: &Self::Signature,
     ) -> Result<(), Self::Error>;
 }
 
-pub struct Seal<S: Signature, T> {
+pub struct Seal<S: SignatureScheme, T> {
     v: Zeroizing<Vec<u8>>,
     s: S::Signature,
     t: PhantomData<T>,
 }
 
-impl<S: Signature, T: Serializable> Seal<S, T> {
+impl<S: SignatureScheme, T: Serializable> Seal<S, T> {
     pub fn new<E>(sk: &S::SigningKey, v: &T, rng: &mut impl CryptoRngCore) -> Result<Self, E>
     where
         E: std::error::Error + From<S::Error> + From<T::Error>,
@@ -268,7 +268,7 @@ impl<S: Signature, T: Serializable> Seal<S, T> {
         })
     }
 
-    pub fn open<E>(&self, vk: &S::VerificationKey) -> Result<T, E>
+    pub fn open<E>(&self, vk: &S::VerifyingKey) -> Result<T, E>
     where
         E: std::error::Error + From<S::Error> + From<T::Error>,
     {
@@ -277,7 +277,7 @@ impl<S: Signature, T: Serializable> Seal<S, T> {
     }
 }
 
-impl<S: Signature, T> Serializable for Seal<S, T> {
+impl<S: SignatureScheme, T> Serializable for Seal<S, T> {
     type Error = <S::Signature as Serializable>::Error;
 
     fn length(&self) -> usize {

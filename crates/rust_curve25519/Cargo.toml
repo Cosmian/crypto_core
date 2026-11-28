@@ -18,6 +18,7 @@ path = "src/lib.rs"
 [dependencies]
 cosmian_crypto_base = { path = "../base", version = "3.0" }
 curve25519-dalek = { workspace = true, features = ["rand_core"] }
+ed25519-dalek.workspace = true
 
 [dev-dependencies]
 cosmian_crypto_core = { path = "../core", default-features = false, features = ["sha3"] }
