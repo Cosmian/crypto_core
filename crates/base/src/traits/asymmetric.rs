@@ -1,7 +1,12 @@
-use std::ops::{Add, Div, Mul, Neg, Sub};
+use std::{
+    marker::PhantomData,
+    ops::{Add, Div, Mul, Neg, Sub},
+};
+
+use zeroize::Zeroizing;
 
 use crate::{
-    bytes_ser_de::Serializable,
+    bytes_ser_de::{Deserializer, Serializable, Serializer},
     reexport::{rand_core::CryptoRngCore, zeroize::ZeroizeOnDrop},
     traits::{CyclicGroup, Field, One, Sampling, Seedable},
     Error, Secret, SymmetricKey,
@@ -237,8 +242,58 @@ pub trait Signature {
     ) -> Result<Self::Signature, Self::Error>;
 
     fn verify(
-        sk: &Self::VerificationKey,
+        vk: &Self::VerificationKey,
         msg: &[u8],
         sig: &Self::Signature,
     ) -> Result<(), Self::Error>;
+}
+
+pub struct Seal<S: Signature, T> {
+    v: Zeroizing<Vec<u8>>,
+    s: S::Signature,
+    t: PhantomData<T>,
+}
+
+impl<S: Signature, T: Serializable> Seal<S, T> {
+    pub fn new<E>(sk: &S::SigningKey, v: &T, rng: &mut impl CryptoRngCore) -> Result<Self, E>
+    where
+        E: std::error::Error + From<S::Error> + From<T::Error>,
+    {
+        let v = v.serialize()?;
+        let s = S::sign(sk, &v, rng)?;
+        Ok(Self {
+            v,
+            s,
+            t: PhantomData,
+        })
+    }
+
+    pub fn open<E>(&self, vk: &S::VerificationKey) -> Result<T, E>
+    where
+        E: std::error::Error + From<S::Error> + From<T::Error>,
+    {
+        S::verify(vk, &self.v, &self.s)?;
+        Ok(T::deserialize(&self.v)?)
+    }
+}
+
+impl<S: Signature, T> Serializable for Seal<S, T> {
+    type Error = <S::Signature as Serializable>::Error;
+
+    fn length(&self) -> usize {
+        self.v.length() + self.s.length()
+    }
+
+    fn write(&self, ser: &mut Serializer) -> Result<usize, Self::Error> {
+        Ok(self.v.write(ser)? + self.s.write(ser)?)
+    }
+
+    fn read(de: &mut Deserializer) -> Result<Self, Self::Error> {
+        Ok(Self {
+            v: de.read()?,
+            // Explicit type needed for error-type inference.
+            s: de.read::<S::Signature>()?,
+            t: PhantomData,
+        })
+    }
 }
