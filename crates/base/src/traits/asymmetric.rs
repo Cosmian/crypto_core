@@ -1,14 +1,9 @@
-use std::{
-    marker::PhantomData,
-    ops::{Add, Div, Mul, Neg, Sub},
-};
-
-use zeroize::Zeroizing;
+use std::ops::{Add, Div, Mul, Neg, Sub};
 
 use crate::{
-    bytes_ser_de::{Deserializer, Serializable, Serializer},
+    bytes_ser_de::Serializable,
     reexport::{rand_core::CryptoRngCore, zeroize::ZeroizeOnDrop},
-    traits::{CyclicGroup, Field, One, Sampling, Seedable},
+    traits::{AutenticationScheme, CyclicGroup, Field, One, Sampling, Seedable},
     Error, Secret, SymmetricKey,
 };
 
@@ -235,11 +230,7 @@ pub trait SignatureScheme {
         rng: &mut impl CryptoRngCore,
     ) -> Result<(Self::SigningKey, Self::VerifyingKey), Self::Error>;
 
-    fn sign(
-        sk: &Self::SigningKey,
-        msg: &[u8],
-        rng: &mut impl CryptoRngCore,
-    ) -> Result<Self::Signature, Self::Error>;
+    fn sign(sk: &Self::SigningKey, msg: &[u8]) -> Result<Self::Signature, Self::Error>;
 
     fn verify(
         vk: &Self::VerifyingKey,
@@ -248,52 +239,17 @@ pub trait SignatureScheme {
     ) -> Result<(), Self::Error>;
 }
 
-pub struct Seal<S: SignatureScheme, T> {
-    v: Zeroizing<Vec<u8>>,
-    s: S::Signature,
-    t: PhantomData<T>,
-}
+impl<T: SignatureScheme> AutenticationScheme for T {
+    type ProvingKey = T::SigningKey;
+    type VerifyingKey = T::VerifyingKey;
+    type Proof = T::Signature;
+    type Error = T::Error;
 
-impl<S: SignatureScheme, T: Serializable> Seal<S, T> {
-    pub fn new<E>(sk: &S::SigningKey, v: &T, rng: &mut impl CryptoRngCore) -> Result<Self, E>
-    where
-        E: std::error::Error + From<S::Error> + From<T::Error>,
-    {
-        let v = v.serialize()?;
-        let s = S::sign(sk, &v, rng)?;
-        Ok(Self {
-            v,
-            s,
-            t: PhantomData,
-        })
+    fn prove(sk: &Self::ProvingKey, msg: &[u8]) -> Result<Self::Proof, Self::Error> {
+        Self::sign(sk, msg)
     }
 
-    pub fn open<E>(&self, vk: &S::VerifyingKey) -> Result<T, E>
-    where
-        E: std::error::Error + From<S::Error> + From<T::Error>,
-    {
-        S::verify(vk, &self.v, &self.s)?;
-        Ok(T::deserialize(&self.v)?)
-    }
-}
-
-impl<S: SignatureScheme, T> Serializable for Seal<S, T> {
-    type Error = <S::Signature as Serializable>::Error;
-
-    fn length(&self) -> usize {
-        self.v.length() + self.s.length()
-    }
-
-    fn write(&self, ser: &mut Serializer) -> Result<usize, Self::Error> {
-        Ok(self.v.write(ser)? + self.s.write(ser)?)
-    }
-
-    fn read(de: &mut Deserializer) -> Result<Self, Self::Error> {
-        Ok(Self {
-            v: de.read()?,
-            // Explicit type needed for error-type inference.
-            s: de.read::<S::Signature>()?,
-            t: PhantomData,
-        })
+    fn verify(vk: &Self::VerifyingKey, msg: &[u8], seal: &Self::Proof) -> Result<(), Self::Error> {
+        Self::verify(vk, msg, seal)
     }
 }

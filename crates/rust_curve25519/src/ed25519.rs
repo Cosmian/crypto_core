@@ -1,9 +1,6 @@
 use cosmian_crypto_base::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
-    reexport::{
-        rand_core::CryptoRngCore,
-        zeroize::{Zeroize, ZeroizeOnDrop},
-    },
+    reexport::zeroize::{Zeroize, ZeroizeOnDrop},
     traits::SignatureScheme,
     Error,
 };
@@ -93,11 +90,7 @@ impl SignatureScheme for Ed25519 {
         Ok((SigningKey(Box::pin(sk)), VerifyingKey(vk)))
     }
 
-    fn sign(
-        sk: &Self::SigningKey,
-        msg: &[u8],
-        _rng: &mut impl CryptoRngCore,
-    ) -> Result<Self::Signature, Self::Error> {
+    fn sign(sk: &Self::SigningKey, msg: &[u8]) -> Result<Self::Signature, Self::Error> {
         Ok(Signature(sk.0.sign(msg)))
     }
 
@@ -130,8 +123,8 @@ mod tests {
             rng.fill_bytes(&mut msg);
             msg
         };
-        let seal = Seal::<Ed25519, Vec<u8>>::new::<Error>(&sk, &msg, &mut rng).unwrap();
-        let msg_ = seal.open::<Error>(&vk).unwrap();
-        assert_eq!(msg, msg_);
+        let seal = Seal::<Ed25519, Vec<u8>>::new::<Error>(&sk, &msg).unwrap();
+        let proof = seal.open::<Error>(&vk).unwrap();
+        assert_eq!(proof.data(), &msg);
     }
 }
