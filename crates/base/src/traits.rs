@@ -4,7 +4,6 @@ use crate::{
     Secret,
 };
 use std::{
-    any::type_name,
     marker::PhantomData,
     ops::{Add, AddAssign, Deref, Div, Mul, MulAssign, Neg, Sub, SubAssign},
 };
@@ -265,7 +264,7 @@ impl<S: AuthenticationScheme, T: Serializable> Seal<S, T> {
         rng: &mut impl CryptoRngCore,
     ) -> Result<Self, E> {
         let v = v.serialize()?;
-        let p = S::prove(k, &[&*v, type_name::<T>().as_bytes()].concat(), rng)?;
+        let p = S::prove(k, &v, rng)?;
         Ok(Self {
             v,
             p,
@@ -281,11 +280,7 @@ impl<S: AuthenticationScheme, T: Serializable> Seal<S, T> {
     where
         E: std::error::Error + From<S::Error> + From<T::Error>,
     {
-        S::verify(
-            k,
-            &[&*self.v, type_name::<T>().as_bytes()].concat(),
-            &self.p,
-        )?;
+        S::verify(k, &self.v, &self.p)?;
         Ok(AuthenticationProof(k, T::deserialize(&self.v)?))
     }
 }
