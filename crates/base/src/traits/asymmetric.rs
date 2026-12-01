@@ -1,11 +1,10 @@
-use std::ops::{Add, Div, Mul, Neg, Sub};
-
 use crate::{
     bytes_ser_de::Serializable,
     reexport::{rand_core::CryptoRngCore, zeroize::ZeroizeOnDrop},
-    traits::{AutenticationScheme, CyclicGroup, Field, One, Sampling, Seedable},
+    traits::{AuthenticationScheme, CyclicGroup, Field, One, Sampling, Seedable},
     Error, Secret, SymmetricKey,
 };
+use std::ops::{Add, Div, Mul, Neg, Sub};
 
 pub mod cyclic_group_to_kem;
 pub mod kem_combiner;
@@ -230,7 +229,11 @@ pub trait SignatureScheme {
         rng: &mut impl CryptoRngCore,
     ) -> Result<(Self::SigningKey, Self::VerifyingKey), Self::Error>;
 
-    fn sign(sk: &Self::SigningKey, msg: &[u8]) -> Result<Self::Signature, Self::Error>;
+    fn sign(
+        sk: &Self::SigningKey,
+        msg: &[u8],
+        rng: &mut impl CryptoRngCore,
+    ) -> Result<Self::Signature, Self::Error>;
 
     fn verify(
         vk: &Self::VerifyingKey,
@@ -239,14 +242,18 @@ pub trait SignatureScheme {
     ) -> Result<(), Self::Error>;
 }
 
-impl<T: SignatureScheme> AutenticationScheme for T {
+impl<T: SignatureScheme> AuthenticationScheme for T {
     type ProvingKey = T::SigningKey;
     type VerifyingKey = T::VerifyingKey;
     type Proof = T::Signature;
     type Error = T::Error;
 
-    fn prove(sk: &Self::ProvingKey, msg: &[u8]) -> Result<Self::Proof, Self::Error> {
-        Self::sign(sk, msg)
+    fn prove(
+        sk: &Self::ProvingKey,
+        msg: &[u8],
+        rng: &mut impl CryptoRngCore,
+    ) -> Result<Self::Proof, Self::Error> {
+        Self::sign(sk, msg, rng)
     }
 
     fn verify(vk: &Self::VerifyingKey, msg: &[u8], seal: &Self::Proof) -> Result<(), Self::Error> {

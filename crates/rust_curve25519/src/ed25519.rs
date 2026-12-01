@@ -1,10 +1,13 @@
 use cosmian_crypto_base::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
-    reexport::zeroize::{Zeroize, ZeroizeOnDrop},
+    reexport::{
+        rand_core::CryptoRngCore,
+        zeroize::{Zeroize, ZeroizeOnDrop},
+    },
     traits::SignatureScheme,
     Error,
 };
-use ed25519_dalek::{Signer, Verifier};
+use ed25519_dalek::Signer;
 use std::pin::Pin;
 
 pub struct SigningKey(Pin<Box<ed25519_dalek::SigningKey>>);
@@ -80,7 +83,7 @@ impl SignatureScheme for Ed25519 {
     type Error = Error;
 
     fn keygen(
-        rng: &mut impl cosmian_crypto_base::reexport::rand_core::CryptoRngCore,
+        rng: &mut impl CryptoRngCore,
     ) -> Result<(Self::SigningKey, Self::VerifyingKey), Self::Error> {
         let mut secret = [0; ed25519_dalek::SECRET_KEY_LENGTH];
         rng.fill_bytes(&mut secret);
@@ -90,7 +93,11 @@ impl SignatureScheme for Ed25519 {
         Ok((SigningKey(Box::pin(sk)), VerifyingKey(vk)))
     }
 
-    fn sign(sk: &Self::SigningKey, msg: &[u8]) -> Result<Self::Signature, Self::Error> {
+    fn sign(
+        sk: &Self::SigningKey,
+        msg: &[u8],
+        _rng: &mut impl CryptoRngCore,
+    ) -> Result<Self::Signature, Self::Error> {
         Ok(Signature(sk.0.sign(msg)))
     }
 
@@ -99,7 +106,7 @@ impl SignatureScheme for Ed25519 {
         msg: &[u8],
         sig: &Self::Signature,
     ) -> Result<(), Self::Error> {
-        vk.0.verify(msg, &sig.0)
+        vk.0.verify_strict(msg, &sig.0)
             .map_err(|e| Error::InvalidInput(e.to_string()))?;
         Ok(())
     }
@@ -123,7 +130,8 @@ mod tests {
             rng.fill_bytes(&mut msg);
             msg
         };
-        let seal = Seal::<Ed25519, Vec<u8>>::new::<Error>(&sk, &msg).unwrap();
+
+        let seal = Seal::<Ed25519, Vec<u8>>::new::<Error>(&sk, &msg, &mut rng).unwrap();
         let proof = seal.open::<Error>(&vk).unwrap();
         assert_eq!(proof.data(), &msg);
     }

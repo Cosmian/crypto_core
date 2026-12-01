@@ -4,6 +4,7 @@ use crate::{
     Secret,
 };
 use std::{
+    any::type_name,
     marker::PhantomData,
     ops::{Add, AddAssign, Deref, Div, Mul, MulAssign, Neg, Sub, SubAssign},
 };
@@ -198,17 +199,22 @@ where
 }
 
 /// A trait encompassing both signature and MAC schemes.
-pub trait AutenticationScheme: Sized {
+pub trait AuthenticationScheme: Sized {
     type ProvingKey;
     type VerifyingKey;
     type Proof: Serializable;
     type Error;
 
-    fn prove(sk: &Self::ProvingKey, msg: &[u8]) -> Result<Self::Proof, Self::Error>;
+    fn prove(
+        sk: &Self::ProvingKey,
+        msg: &[u8],
+        rng: &mut impl CryptoRngCore,
+    ) -> Result<Self::Proof, Self::Error>;
+
     fn verify(vk: &Self::VerifyingKey, msg: &[u8], seal: &Self::Proof) -> Result<(), Self::Error>;
 }
 
-pub struct Seal<S: AutenticationScheme, T: Serializable> {
+pub struct Seal<S: AuthenticationScheme, T: Serializable> {
     v: Zeroizing<Vec<u8>>,
     p: S::Proof,
     t: PhantomData<T>,
@@ -251,14 +257,15 @@ impl<'a, K: 'a, T> AuthenticationProof<'a, K, T> {
     }
 }
 
-impl<S: AutenticationScheme, T: Serializable> Seal<S, T> {
+impl<S: AuthenticationScheme, T: Serializable> Seal<S, T> {
     /// Seal the given data under the given proving key.
     pub fn new<E: std::error::Error + From<S::Error> + From<T::Error>>(
         k: &S::ProvingKey,
         v: &T,
+        rng: &mut impl CryptoRngCore,
     ) -> Result<Self, E> {
         let v = v.serialize()?;
-        let p = S::prove(k, &v)?;
+        let p = S::prove(k, &[&*v, type_name::<T>().as_bytes()].concat(), rng)?;
         Ok(Self {
             v,
             p,
@@ -274,12 +281,16 @@ impl<S: AutenticationScheme, T: Serializable> Seal<S, T> {
     where
         E: std::error::Error + From<S::Error> + From<T::Error>,
     {
-        S::verify(k, &self.v, &self.p)?;
+        S::verify(
+            k,
+            &[&*self.v, type_name::<T>().as_bytes()].concat(),
+            &self.p,
+        )?;
         Ok(AuthenticationProof(k, T::deserialize(&self.v)?))
     }
 }
 
-impl<S: AutenticationScheme, T: Serializable> Serializable for Seal<S, T> {
+impl<S: AuthenticationScheme, T: Serializable> Serializable for Seal<S, T> {
     type Error = <S::Proof as Serializable>::Error;
 
     fn length(&self) -> usize {
