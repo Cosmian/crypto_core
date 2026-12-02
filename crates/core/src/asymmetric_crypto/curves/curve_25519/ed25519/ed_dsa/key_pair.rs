@@ -25,6 +25,7 @@ impl Keypair for Ed25519Keypair {
 pub struct Ed25519Signature {
     pub(crate) signature: ed25519_dalek::Signature,
 }
+
 impl Ed25519Signature {
     #[must_use]
     pub fn to_vec(&self) -> Vec<u8> {

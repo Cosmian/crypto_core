@@ -1,6 +1,13 @@
-use crate::{reexport::rand_core::CryptoRngCore, Secret};
-use std::ops::{Add, AddAssign, Div, Mul, MulAssign, Neg, Sub, SubAssign};
-use zeroize::ZeroizeOnDrop;
+use crate::{
+    bytes_ser_de::{Deserializer, Serializable, Serializer},
+    reexport::rand_core::CryptoRngCore,
+    Secret,
+};
+use std::{
+    marker::PhantomData,
+    ops::{Add, AddAssign, Deref, Div, Mul, MulAssign, Neg, Sub, SubAssign},
+};
+use zeroize::{ZeroizeOnDrop, Zeroizing};
 
 mod asymmetric;
 mod symmetric;
@@ -188,4 +195,113 @@ where
         + Mul<Self::Multiplicity, Output = Self::Element>
         + for<'a> Mul<&'a Self::Multiplicity, Output = Self::Element>;
     type Multiplicity: Field;
+}
+
+/// A trait encompassing both signature and MAC schemes.
+pub trait AuthenticationScheme: Sized {
+    type ProvingKey;
+    type VerifyingKey;
+    type Proof: Serializable;
+    type Error;
+
+    fn prove(
+        sk: &Self::ProvingKey,
+        msg: &[u8],
+        rng: &mut impl CryptoRngCore,
+    ) -> Result<Self::Proof, Self::Error>;
+
+    fn verify(vk: &Self::VerifyingKey, msg: &[u8], seal: &Self::Proof) -> Result<(), Self::Error>;
+}
+
+pub struct Seal<S: AuthenticationScheme, T: Serializable> {
+    v: Zeroizing<Vec<u8>>,
+    p: S::Proof,
+    t: PhantomData<T>,
+}
+
+/// An authentication proof linking some authenticated data to the key used to
+/// prove its authenticity.
+// TODO: the verification key must be comparable. Since MAC keys are secret, we
+//       must use a constant-time equality check.
+pub struct AuthenticationProof<'a, K: 'a, T>(&'a K, T);
+
+/// A data which authenticity has been verified.
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
+pub struct AuthenticatedData<T>(T);
+
+impl<T> Deref for AuthenticatedData<T> {
+    type Target = T;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl<'a, K: 'a, T> AuthenticationProof<'a, K, T> {
+    /// Return the verification key under which this data was authenticated.
+    pub fn verification_key(&self) -> &'a K {
+        self.0
+    }
+
+    /// Return the authenticated data.
+    pub fn data(&self) -> &T {
+        &self.1
+    }
+
+    /// Escape hatch in case the proving key cannot outlive the authenticated
+    /// data. Loses the link to this key (alternatively, consider cloning the
+    /// proving key).
+    pub fn into_inner(self) -> AuthenticatedData<T> {
+        AuthenticatedData(self.1)
+    }
+}
+
+impl<S: AuthenticationScheme, T: Serializable> Seal<S, T> {
+    /// Seal the given data under the given proving key.
+    pub fn new<E: std::error::Error + From<S::Error> + From<T::Error>>(
+        k: &S::ProvingKey,
+        v: &T,
+        rng: &mut impl CryptoRngCore,
+    ) -> Result<Self, E> {
+        let v = v.serialize()?;
+        let p = S::prove(k, &v, rng)?;
+        Ok(Self {
+            v,
+            p,
+            t: PhantomData,
+        })
+    }
+
+    /// Attempt opening this seal with the given key.
+    pub fn open<'a, E>(
+        &self,
+        k: &'a S::VerifyingKey,
+    ) -> Result<AuthenticationProof<'a, S::VerifyingKey, T>, E>
+    where
+        E: std::error::Error + From<S::Error> + From<T::Error>,
+    {
+        S::verify(k, &self.v, &self.p)?;
+        Ok(AuthenticationProof(k, T::deserialize(&self.v)?))
+    }
+}
+
+impl<S: AuthenticationScheme, T: Serializable> Serializable for Seal<S, T> {
+    type Error = <S::Proof as Serializable>::Error;
+
+    fn length(&self) -> usize {
+        self.v.length() + self.p.length()
+    }
+
+    fn write(&self, ser: &mut Serializer) -> Result<usize, Self::Error> {
+        Ok(self.v.write(ser)? + self.p.write(ser)?)
+    }
+
+    fn read(de: &mut Deserializer) -> Result<Self, Self::Error> {
+        Ok(Self {
+            v: de.read()?,
+            // Explicit type needed for error-type inference.
+            p: de.read::<S::Proof>()?,
+            t: PhantomData,
+        })
+    }
 }

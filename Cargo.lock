@@ -420,6 +420,7 @@ dependencies = [
  "cosmian_crypto_base",
  "cosmian_crypto_core",
  "curve25519-dalek",
+ "ed25519-dalek",
 ]
 
 [[package]]
