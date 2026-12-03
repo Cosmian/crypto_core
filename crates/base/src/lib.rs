@@ -31,6 +31,14 @@ use rand_core::{CryptoRng, SeedableRng};
 /// Use `ChaCha` with 12 rounds as cryptographic RNG.
 pub struct CsRng(rand_chacha::ChaCha12Rng);
 
+impl SeedableRng for CsRng {
+    type Seed = <rand_chacha::ChaCha12Rng as SeedableRng>::Seed;
+
+    fn from_seed(seed: Self::Seed) -> Self {
+        Self(rand_chacha::ChaCha12Rng::from_seed(seed))
+    }
+}
+
 impl CsRng {
     pub fn from_entropy() -> Result<Self, Error> {
         rand_chacha::ChaCha12Rng::try_from_rng(&mut SysRng)
