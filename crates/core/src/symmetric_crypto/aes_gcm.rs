@@ -11,7 +11,15 @@ use cosmian_crypto_base::traits::providers::Aes256GcmProvider;
 #[derive(Debug)]
 pub struct Aes256Gcm;
 
-impl AEAD_InPlace<32, 12, 16> for Aes256Gcm {
+impl Aes256Gcm {
+    pub const KEY_LENGTH: usize = 32;
+    pub const TAG_LENGTH: usize = 16;
+    pub const NONCE_LENGTH: usize = 12;
+}
+
+impl AEAD_InPlace<{ Self::KEY_LENGTH }, { Self::NONCE_LENGTH }, { Self::TAG_LENGTH }>
+    for Aes256Gcm
+{
     type Error = CryptoCoreError;
 
     fn encrypt_in_place(
@@ -49,7 +57,15 @@ impl Aes256GcmProvider for Aes256Gcm {}
 #[derive(Debug)]
 pub struct Aes128Gcm;
 
-impl AEAD_InPlace<16, 12, 16> for Aes128Gcm {
+impl Aes128Gcm {
+    pub const KEY_LENGTH: usize = 16;
+    pub const TAG_LENGTH: usize = 16;
+    pub const NONCE_LENGTH: usize = 12;
+}
+
+impl AEAD_InPlace<{ Self::KEY_LENGTH }, { Self::NONCE_LENGTH }, { Self::TAG_LENGTH }>
+    for Aes128Gcm
+{
     type Error = CryptoCoreError;
 
     fn encrypt_in_place(
@@ -85,7 +101,7 @@ impl AEAD_InPlace<16, 12, 16> for Aes128Gcm {
 #[cfg(test)]
 mod tests {
     use crate::{
-        symmetric_crypto::{aes_256_gcm::Aes256Gcm, nonce::Nonce},
+        symmetric_crypto::{nonce::Nonce, Aes256Gcm},
         traits::{Sampling, AEAD},
         CryptoCoreError, CsRng, SymmetricKey,
     };
