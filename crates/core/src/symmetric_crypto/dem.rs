@@ -6,8 +6,6 @@ use std::{
 
 use aead::{
     consts::{U4, U5},
-    generic_array::{ArrayLength, GenericArray},
-    stream::{DecryptorBE32, DecryptorLE31, EncryptorBE32, EncryptorLE31},
     Aead, AeadCore, AeadInPlace, KeyInit, Payload,
 };
 

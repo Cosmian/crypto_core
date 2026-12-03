@@ -1,6 +1,6 @@
 use crate::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
-    reexport::rand_core::CryptoRngCore,
+    reexport::rand_core::CryptoRng,
     Secret,
 };
 use std::{
@@ -34,7 +34,7 @@ pub trait SecretCBytes<const LENGTH: usize>: FixedSizeCBytes<LENGTH> + ZeroizeOn
 
 pub trait Sampling {
     /// Returns a fresh uniformly-random element.
-    fn random(rng: &mut impl CryptoRngCore) -> Self;
+    fn random(rng: &mut impl CryptoRng) -> Self;
 }
 
 pub trait Seedable<const LENGTH: usize> {
@@ -207,7 +207,7 @@ pub trait AuthenticationScheme: Sized {
     fn prove(
         sk: &Self::ProvingKey,
         msg: &[u8],
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<Self::Proof, Self::Error>;
 
     fn verify(vk: &Self::VerifyingKey, msg: &[u8], seal: &Self::Proof) -> Result<(), Self::Error>;
@@ -261,7 +261,7 @@ impl<S: AuthenticationScheme, T: Serializable> Seal<S, T> {
     pub fn new<E: std::error::Error + From<S::Error> + From<T::Error>>(
         k: &S::ProvingKey,
         v: &T,
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<Self, E> {
         let v = v.serialize()?;
         let p = S::prove(k, &v, rng)?;

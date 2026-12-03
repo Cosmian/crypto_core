@@ -21,8 +21,8 @@ test-utils = []
 
 [dependencies]
 gensym = { workspace = true, optional = true }
-getrandom = { workspace = true, features = ["js"] } # needed to compile into WASM
+getrandom = { workspace = true, features = ["sys_rng"] }
 leb128 = { workspace = true }
 rand_chacha = { workspace = true }
-rand_core = { workspace = true, features = ["getrandom"] }
+rand_core = { workspace = true }
 zeroize = { workspace = true, features = ["zeroize_derive"] }

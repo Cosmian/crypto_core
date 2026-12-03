@@ -4,6 +4,7 @@ use std::io;
 /// Error type for this crate.
 #[derive(Debug)]
 pub enum Error {
+    System(String),
     InvalidInput(String),
     DecryptionError,
     DeserializationEmptyError,
@@ -32,6 +33,7 @@ pub enum Error {
 impl Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::System(e) => write!(f, "system error: {e}"),
             Self::InvalidInput(e) => write!(f, "invalid input: {e}"),
             Self::InversionError(e) => write!(f, "inversion error: {e}"),
             Self::DecryptionError => write!(f, "error during decryption"),

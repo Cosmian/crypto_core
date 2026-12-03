@@ -2,7 +2,7 @@ use cosmian_crypto_base::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
     implement_abelian_group, implement_commutative_ring, implement_monoid_arithmetic,
     reexport::{
-        rand_core::CryptoRngCore,
+        rand_core::CryptoRng,
         zeroize::{Zeroize, ZeroizeOnDrop},
     },
     traits::{
@@ -51,7 +51,7 @@ impl FixedSizeCBytes<{ R25519_SCALAR_LENGTH }> for R25519Scalar {
 impl SecretCBytes<{ R25519_SCALAR_LENGTH }> for R25519Scalar {}
 
 impl Sampling for R25519Scalar {
-    fn random(rng: &mut impl CryptoRngCore) -> Self {
+    fn random(rng: &mut impl CryptoRng) -> Self {
         Self(Scalar::random(rng))
     }
 }
@@ -165,13 +165,11 @@ impl Serializable for R25519Scalar {
 #[cfg(test)]
 mod tests {
     use super::R25519Scalar;
-    use cosmian_crypto_base::{
-        bytes_ser_de::test_serialization, reexport::rand_core::SeedableRng, traits::Sampling, CsRng,
-    };
+    use cosmian_crypto_base::{bytes_ser_de::test_serialization, traits::Sampling, CsRng};
 
     #[test]
     fn test_private_key_serialization() {
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let sk = R25519Scalar::random(&mut rng);
         test_serialization(&sk).unwrap();
     }

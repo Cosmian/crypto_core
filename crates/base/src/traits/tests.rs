@@ -1,26 +1,23 @@
 //! This module contains generic tests all implementations of the traits
 //! defined in the parent module must pass.
 
-use std::{
-    fmt::Debug,
-    ops::{Add, Div, Mul, Neg, Sub},
-};
-
-use rand_core::RngCore;
-use zeroize::Zeroizing;
-
 use crate::{
     bytes_ser_de::test_serialization,
-    reexport::rand_core::SeedableRng,
     traits::{
         AbelianGroup, CyclicGroup, Field, Group, Monoid, Ring, Sampling, Zero, HASH, KEM, NIKE,
         PKE, XOF,
     },
     CsRng,
 };
+use rand_core::Rng;
+use std::{
+    fmt::Debug,
+    ops::{Add, Div, Mul, Neg, Sub},
+};
+use zeroize::Zeroizing;
 
 pub fn test_monoid<M: Debug + Sampling + Monoid>() {
-    let mut rng = CsRng::from_entropy();
+    let mut rng = CsRng::from_entropy().unwrap();
 
     // Neutral element.
     let id = M::id();
@@ -36,7 +33,7 @@ pub fn test_monoid<M: Debug + Sampling + Monoid>() {
 pub fn test_group<G: Debug + Sampling + Group>() {
     test_monoid::<G>();
 
-    let mut rng = CsRng::from_entropy();
+    let mut rng = CsRng::from_entropy().unwrap();
 
     // Inversion.
     let a = G::random(&mut rng);
@@ -51,7 +48,7 @@ where
 {
     test_group::<G>();
 
-    let mut rng = CsRng::from_entropy();
+    let mut rng = CsRng::from_entropy().unwrap();
 
     // Commutativity.
     let a = G::random(&mut rng);
@@ -67,7 +64,7 @@ where
 {
     test_abelian_group::<R>();
 
-    let mut rng = CsRng::from_entropy();
+    let mut rng = CsRng::from_entropy().unwrap();
 
     // Neutral element.
     let id = <R as Ring>::id();
@@ -102,7 +99,7 @@ where
 
     test_ring::<F>();
 
-    let mut rng = CsRng::from_entropy();
+    let mut rng = CsRng::from_entropy().unwrap();
 
     // Inversion.
     for _ in 0..10 {
@@ -138,7 +135,7 @@ where
     test_abelian_group::<G::Element>();
     test_field::<G::Multiplicity>();
 
-    let mut rng = CsRng::from_entropy();
+    let mut rng = CsRng::from_entropy().unwrap();
 
     let a = G::Element::random(&mut rng);
     let b = G::Element::random(&mut rng);
@@ -164,7 +161,7 @@ pub fn test_nike<Scheme: NIKE>()
 where
     Scheme::SharedSecret: Debug + Eq,
 {
-    let mut rng = CsRng::from_entropy();
+    let mut rng = CsRng::from_entropy().unwrap();
 
     let keypair_1 = Scheme::keygen(&mut rng).unwrap();
     let keypair_2 = Scheme::keygen(&mut rng).unwrap();
@@ -180,7 +177,7 @@ where
     Scheme::Encapsulation: Debug,
     Scheme::EncapsulationKey: Debug,
 {
-    let mut rng = CsRng::from_entropy();
+    let mut rng = CsRng::from_entropy().unwrap();
 
     let (dk_1, ek_1) = Scheme::keygen(&mut rng).unwrap();
     let (dk_2, ek_2) = Scheme::keygen(&mut rng).unwrap();
@@ -202,7 +199,7 @@ where
 }
 
 pub fn test_pke<Scheme: PKE<Plaintext = Zeroizing<Vec<u8>>>>() {
-    let mut rng = CsRng::from_entropy();
+    let mut rng = CsRng::from_entropy().unwrap();
     let mut ptx = Zeroizing::new(vec![0; 13]);
     rng.fill_bytes(&mut ptx);
 
@@ -215,7 +212,7 @@ pub fn test_pke<Scheme: PKE<Plaintext = Zeroizing<Vec<u8>>>>() {
 }
 
 pub fn test_hash<const LENGTH: usize, H: HASH<LENGTH>>() {
-    let mut rng = CsRng::from_entropy();
+    let mut rng = CsRng::from_entropy().unwrap();
     let mut buffer_1 = [0; LENGTH];
     let mut buffer_2 = [0; LENGTH];
 
@@ -244,7 +241,7 @@ pub fn test_xof<H: XOF>() {
     test_hash::<2, H>();
     test_hash::<128, H>();
 
-    let mut rng = CsRng::from_entropy();
+    let mut rng = CsRng::from_entropy().unwrap();
     let mut buffer_1 = [0; 13];
     let mut buffer_2 = [0; 17];
 

@@ -83,7 +83,7 @@ where
     type Error = KemError<KEY_LENGTH, KEY_LENGTH_1, KEY_LENGTH_2, Kem1, Kem2, Kdf>;
 
     fn keygen(
-        rng: &mut impl rand_core::CryptoRngCore,
+        rng: &mut impl rand_core::CryptoRng,
     ) -> Result<(Self::DecapsulationKey, Self::EncapsulationKey), Self::Error> {
         let (dk_1, ek_1) = Kem1::keygen(rng).map_err(Self::Error::Kem1)?;
         let (dk_2, ek_2) = Kem2::keygen(rng).map_err(Self::Error::Kem2)?;
@@ -92,7 +92,7 @@ where
 
     fn enc(
         ek: &Self::EncapsulationKey,
-        rng: &mut impl rand_core::CryptoRngCore,
+        rng: &mut impl rand_core::CryptoRng,
     ) -> Result<(SymmetricKey<KEY_LENGTH>, Self::Encapsulation), Self::Error> {
         let (ss_1, enc_1) = Kem1::enc(&ek.0, rng).map_err(Self::Error::Kem1)?;
         let (ss_2, enc_2) = Kem2::enc(&ek.1, rng).map_err(Self::Error::Kem2)?;

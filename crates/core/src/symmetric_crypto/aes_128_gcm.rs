@@ -117,7 +117,6 @@ mod tests {
     use aead::Payload;
 
     use crate::{
-        reexport::rand_core::SeedableRng,
         symmetric_crypto::{
             aes_128_gcm::Aes128Gcm,
             dem::{DemStream, Instantiable},
@@ -131,7 +130,7 @@ mod tests {
     fn test_dem_combined() -> Result<(), CryptoCoreError> {
         let message = b"my secret message";
         let additional_data = Some(b"public tag".as_slice());
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let secret_key = SymmetricKey::new(&mut rng);
         let nonce = Nonce::new(&mut rng);
 
@@ -149,7 +148,7 @@ mod tests {
     fn test_dem_in_place() -> Result<(), CryptoCoreError> {
         let message = b"my secret message";
         let additional_data = Some(b"public tag".as_slice());
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let secret_key = SymmetricKey::new(&mut rng);
         let nonce = Nonce::new(&mut rng);
 
@@ -182,7 +181,7 @@ mod tests {
         const BLOCK_SIZE: usize = 8;
 
         // generate a random key and nonce
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let secret_key = SymmetricKey::new(&mut rng);
         let nonce = Nonce::new(&mut rng);
 
@@ -234,7 +233,7 @@ mod tests {
         const BLOCK_SIZE: usize = 8;
 
         // generate a random key and nonce
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let secret_key = SymmetricKey::new(&mut rng);
         let nonce = Nonce::new(&mut rng);
 

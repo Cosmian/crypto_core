@@ -1,5 +1,5 @@
 use crate::{bytes_ser_de::Serializable, Error};
-use rand_core::{CryptoRngCore, SeedableRng};
+use rand_core::{CryptoRng, SeedableRng};
 use std::{
     ops::{Deref, DerefMut},
     pin::Pin,
@@ -21,7 +21,7 @@ impl<const LENGTH: usize> Secret<LENGTH> {
     }
 
     /// Creates a new random secret using the given RNG.
-    pub fn random(rng: &mut impl CryptoRngCore) -> Self {
+    pub fn random(rng: &mut impl CryptoRng) -> Self {
         let mut secret = Self::new();
         rng.fill_bytes(&mut *secret);
         secret

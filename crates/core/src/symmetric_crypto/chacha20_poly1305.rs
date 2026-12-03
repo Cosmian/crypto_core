@@ -1,17 +1,14 @@
 //! This file exposes the Chacha20 Poly1305 implemented
 //! in `RustCrypto` `<https://github.com/RustCrypto/AEADs/tree/master/chacha20poly1305>`
-use std::{fmt::Debug, ops::Deref};
-
-use aead::{generic_array::GenericArray, KeyInit};
-use chacha20poly1305::ChaCha20Poly1305 as ChaCha20Poly1305Lib;
-
 use super::{
     dem::{DemStream, Instantiable},
     nonce::Nonce,
     Dem, DemInPlace,
 };
 use crate::SymmetricKey;
-
+use aead::KeyInit;
+use chacha20poly1305::ChaCha20Poly1305 as ChaCha20Poly1305Lib;
+use std::{fmt::Debug, ops::Deref};
 pub struct ChaCha20Poly1305(ChaCha20Poly1305Lib);
 
 impl ChaCha20Poly1305 {
@@ -84,7 +81,6 @@ mod tests {
     use cosmian_crypto_base::bytes_ser_de::Serializable;
 
     use crate::{
-        reexport::rand_core::SeedableRng,
         symmetric_crypto::{
             chacha20_poly1305::ChaCha20Poly1305,
             dem::{DemStream, Instantiable},
@@ -98,7 +94,7 @@ mod tests {
     fn test_dem_combined() -> Result<(), CryptoCoreError> {
         let message = b"my secret message";
         let additional_data = Some(b"public tag".as_slice());
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let secret_key = SymmetricKey::new(&mut rng);
 
         // Encrypt
@@ -117,7 +113,7 @@ mod tests {
     fn test_dem_in_place() -> Result<(), CryptoCoreError> {
         let message = b"my secret message";
         let additional_data = Some(b"public tag".as_slice());
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let secret_key = SymmetricKey::new(&mut rng);
         let nonce = Nonce::new(&mut rng);
 
@@ -270,7 +266,7 @@ mod tests {
         const BLOCK_SIZE: usize = 8;
 
         // generate a random key and nonce
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let secret_key = SymmetricKey::new(&mut rng);
         let nonce = Nonce::new(&mut rng);
 
@@ -322,7 +318,7 @@ mod tests {
         const BLOCK_SIZE: usize = 8;
 
         // generate a random key and nonce
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let secret_key = SymmetricKey::new(&mut rng);
         let nonce = Nonce::new(&mut rng);
 
