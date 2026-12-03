@@ -3,9 +3,12 @@
 //! A nonce, for Number used ONCE, is a randomly generated number used to
 //! ensure a ciphertext cannot be reused, hence avoiding replay attacks.
 
-use crate::reexport::rand_core::CryptoRng;
+use crate::{reexport::rand_core::CryptoRng, CryptoBaseError};
 use core::fmt::Debug;
-use cosmian_crypto_base::traits::{FixedSizeCBytes, Sampling};
+use cosmian_crypto_base::{
+    bytes_ser_de::{Deserializer, Serializable, Serializer},
+    traits::{FixedSizeCBytes, Sampling},
+};
 use std::ops::Deref;
 
 /// Nonce object of the given size.
@@ -59,6 +62,22 @@ impl<const LENGTH: usize> Nonce<LENGTH> {
 impl<const LENGTH: usize> From<[u8; LENGTH]> for Nonce<LENGTH> {
     fn from(b: [u8; LENGTH]) -> Self {
         Self(b)
+    }
+}
+
+impl<const LENGTH: usize> Serializable for Nonce<LENGTH> {
+    type Error = CryptoBaseError;
+
+    fn length(&self) -> usize {
+        LENGTH
+    }
+
+    fn write(&self, ser: &mut Serializer) -> Result<usize, Self::Error> {
+        ser.write_array(&self.0)
+    }
+
+    fn read(de: &mut Deserializer) -> Result<Self, Self::Error> {
+        de.read_array().map(Self)
     }
 }
 
