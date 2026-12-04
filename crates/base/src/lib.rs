@@ -19,17 +19,34 @@ pub mod reexport {
     pub use zeroize;
 }
 
-use std::ops::{Deref, DerefMut};
-
 pub use error::Error;
 use getrandom::SysRng;
 pub use key::SymmetricKey;
 pub use secret::Secret;
 
-use rand_core::{CryptoRng, SeedableRng};
+use rand_core::{CryptoRng, SeedableRng, TryCryptoRng, TryRng};
 
 /// Use `ChaCha` with 12 rounds as cryptographic RNG.
+#[derive(Clone, PartialEq, Eq)]
 pub struct CsRng(rand_chacha::ChaCha12Rng);
+
+impl TryRng for CsRng {
+    type Error = !;
+
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        self.0.try_next_u32()
+    }
+
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        self.0.try_next_u64()
+    }
+
+    fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
+        self.0.try_fill_bytes(dst)
+    }
+}
+
+impl TryCryptoRng for CsRng {}
 
 impl SeedableRng for CsRng {
     type Seed = <rand_chacha::ChaCha12Rng as SeedableRng>::Seed;
@@ -40,24 +57,11 @@ impl SeedableRng for CsRng {
 }
 
 impl CsRng {
+    /// Seeds a new CS-RNG by collecting entropy from the preferred system RNG.
     pub fn from_entropy() -> Result<Self, Error> {
         rand_chacha::ChaCha12Rng::try_from_rng(&mut SysRng)
             .map(Self)
             .map_err(|e| Error::System(e.to_string()))
-    }
-}
-
-impl Deref for CsRng {
-    type Target = rand_chacha::ChaCha12Rng;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl DerefMut for CsRng {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
     }
 }
 

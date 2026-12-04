@@ -25,10 +25,9 @@ description = "Cosmian base cryptographic library"
 [workspace.dependencies]
 blake2 = "0.11"
 curve25519-dalek = "5.1.0"
-digest = "0.11"
 ed25519-dalek = "3.0.0"
 gensym = "0.1.1"
-getrandom = "0.4"
+getrandom = { version = "0.4", features = [ "wasm_js" ]}
 leb128 = "0.2"
 p256 = "0.14.0"
 rand_chacha = "0.10"
@@ -36,9 +35,6 @@ rand_core = "0.10"
 tiny-keccak = "2.0.2"
 zeroize = "1.9"
 criterion = "0.6"
-libc = "0.2"
-libsodium-sys-stable = "1.24.6"
-tempfile = "3.27"
 
 [profile.bench]
 debug = true

@@ -1,8 +1,3 @@
-//! Implement the `SymmetricCrypto` and `DEM` traits based on the AES 256 GCM
-//! algorithm.
-//!
-//! It will use the AES native interface on the CPU if available.
-
 use crate::{traits::AEAD_InPlace, CryptoCoreError, SymmetricKey};
 use aead::{inout::InOutBuf, AeadInOut, Key, KeyInit, Nonce, Tag};
 use aes_gcm::{Aes128Gcm as Aes128GcmLib, Aes256Gcm as Aes256GcmLib};
@@ -101,25 +96,32 @@ impl AEAD_InPlace<{ Self::KEY_LENGTH }, { Self::NONCE_LENGTH }, { Self::TAG_LENG
 #[cfg(test)]
 mod tests {
     use crate::{
-        symmetric_crypto::{nonce::Nonce, Aes256Gcm},
+        symmetric_crypto::{nonce::Nonce, Aes128Gcm, Aes256Gcm},
         traits::{Sampling, AEAD},
-        CryptoCoreError, CsRng, SymmetricKey,
+        CsRng, SymmetricKey,
     };
 
-    #[test]
-    fn test_dem_combined() -> Result<(), CryptoCoreError> {
+    fn test_aes_gcm<
+        const KEY_LENGTH: usize,
+        AesGcm: AEAD<KEY_LENGTH, { Aes256Gcm::NONCE_LENGTH }, { Aes256Gcm::TAG_LENGTH }>,
+    >() {
         let message = b"my secret message";
         let additional_data = b"public tag";
         let mut rng = CsRng::from_entropy().unwrap();
         let secret_key = SymmetricKey::new(&mut rng);
-
-        // Encrypt
         let nonce = Nonce::random(&mut rng);
-        let ciphertext = Aes256Gcm::encrypt(&secret_key, message, &nonce, additional_data)?;
+        let ciphertext = AesGcm::encrypt(&secret_key, message, &nonce, additional_data).unwrap();
+        let plaintext = AesGcm::decrypt(&secret_key, &ciphertext, additional_data).unwrap();
+        assert_eq!(&*plaintext, &message, "Decryption failed");
+    }
 
-        // decrypt
-        let plaintext = Aes256Gcm::decrypt(&secret_key, &ciphertext, additional_data)?;
-        assert_eq!(&*plaintext, message, "Decryption failed");
-        Ok(())
+    #[test]
+    fn test_aes128_gcm() {
+        test_aes_gcm::<{ Aes128Gcm::KEY_LENGTH }, Aes128Gcm>();
+    }
+
+    #[test]
+    fn test_aes256_gcm() {
+        test_aes_gcm::<{ Aes256Gcm::KEY_LENGTH }, Aes256Gcm>();
     }
 }

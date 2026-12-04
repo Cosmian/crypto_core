@@ -22,8 +22,6 @@ default = [
         "blake",
         "sha3",
 ]
-macro = ["gensym"]
-ser = []
 sha3 = ["tiny-keccak"]
 
 [dependencies]
@@ -31,8 +29,6 @@ aead = { version = "0.6.1", optional = true }
 aes-gcm = { version = "0.11.1", optional = true }
 blake2 = { workspace = true, optional = true }
 cosmian_crypto_base = { path = "../base", version = "3.0" }
-digest = { workspace = true, optional = true }
-gensym = { workspace = true, optional = true }
 getrandom = { workspace = true }
 rand_chacha = { workspace = true }
 tiny-keccak = { workspace = true, features = ["kmac", "sha3", "shake"], optional = true }
@@ -41,10 +37,6 @@ tiny-keccak = { workspace = true, features = ["kmac", "sha3", "shake"], optional
 cosmian_openssl_provider = { path = "../openssl_provider", version = "1.0" }
 cosmian_rust_curve25519_provider = { path = "../rust_curve25519", version = "1.0" }
 criterion = { workspace = true }
-libc = { workspace = true }
-libsodium-sys-stable = { workspace = true }
-openssl = "0.10"
-tempfile = { workspace = true }
 
 [[bench]]
 harness = false
