@@ -2,7 +2,7 @@ use crate::CryptoCoreError;
 use cosmian_crypto_base::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
     reexport::{rand_core::CryptoRng, zeroize::ZeroizeOnDrop},
-    traits::{Field, FixedSizeCBytes, One, Sampling, Zero},
+    traits::{Field, One, Sampling, Zero, HASH},
     Secret,
 };
 use std::{
@@ -13,7 +13,7 @@ use std::{
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ShamirShare<const SIZE: usize> {
+pub struct ShamirShare<Scalar> {
     /// Shamir index start at one (since the evaluation in zero is the secret).
     index: NonZeroUsize,
 
@@ -21,10 +21,10 @@ pub struct ShamirShare<const SIZE: usize> {
     thres: NonZeroUsize,
 
     /// Actual value of the share.
-    point: Secret<SIZE>,
+    e_i: Scalar,
 }
 
-impl<const SIZE: usize> ShamirShare<SIZE> {
+impl<Scalar> ShamirShare<Scalar> {
     pub fn index(&self) -> NonZeroUsize {
         self.index
     }
@@ -34,30 +34,36 @@ impl<const SIZE: usize> ShamirShare<SIZE> {
     }
 }
 
-impl<const SIZE: usize> Serializable for ShamirShare<SIZE> {
+impl<Scalar: Serializable> Serializable for ShamirShare<Scalar> {
     type Error = CryptoCoreError;
 
     fn length(&self) -> usize {
-        self.index.length() + self.thres.length() + self.point.length()
+        self.index.length() + self.thres.length() + self.e_i.length()
     }
 
     fn write(&self, ser: &mut Serializer) -> Result<usize, Self::Error> {
-        Ok(ser.write(&self.index)? + ser.write(&self.thres)? + ser.write(&*self.point)?)
+        Ok(ser.write(&self.index)?
+            + ser.write(&self.thres)?
+            + ser
+                .write(&self.e_i)
+                .map_err(|e| CryptoCoreError::GenericSerializationError(e.to_string()))?)
     }
 
     fn read(de: &mut Deserializer) -> Result<Self, Self::Error> {
         Ok(Self {
             index: de.read()?,
             thres: de.read()?,
-            point: de.read()?,
+            e_i: de.read().map_err(|e: Scalar::Error| {
+                CryptoCoreError::GenericDeserializationError(e.to_string())
+            })?,
         })
     }
 }
 
 /// This type is a module that implements Shamir secret sharing based on an
 /// abstract scalar type which serialized byte size is given at compile time.
-pub struct ShamirSecretSharing<const SIZE: usize, Scalar: Field + FixedSizeCBytes<SIZE>>(
-    PhantomData<Scalar>,
+pub struct ShamirSecretSharing<const SIZE: usize, Scalar: Field, Hash: HASH<SIZE>>(
+    PhantomData<(Scalar, Hash)>,
 )
 where
     for<'a> &'a Scalar: Neg<Output = Scalar>,
@@ -66,8 +72,11 @@ where
     for<'a, 'b> &'a Scalar: Mul<&'b Scalar, Output = Scalar>,
     for<'a, 'b> &'a Scalar: Div<&'b Scalar, Output = Result<Scalar, Scalar::InvError>>;
 
-impl<const SIZE: usize, Scalar: ZeroizeOnDrop + Sampling + Field + FixedSizeCBytes<SIZE>>
-    ShamirSecretSharing<SIZE, Scalar>
+impl<
+        const SIZE: usize,
+        Scalar: ZeroizeOnDrop + Sampling + Field + Serializable,
+        Hash: HASH<SIZE>,
+    > ShamirSecretSharing<SIZE, Scalar, Hash>
 where
     for<'a> &'a Scalar: Neg<Output = Scalar>,
     for<'a, 'b> &'a Scalar: Add<&'b Scalar, Output = Scalar>,
@@ -75,10 +84,15 @@ where
     for<'a, 'b> &'a Scalar: Mul<&'b Scalar, Output = Scalar>,
     for<'a, 'b> &'a Scalar: Div<&'b Scalar, Output = Result<Scalar, <Scalar as Field>::InvError>>,
 {
+    /// Return the hash the scalar to guarantee uniform output over the whole
+    /// byte range.
     fn scalar_to_secret(s: &Scalar) -> Result<Secret<SIZE>, CryptoCoreError> {
-        let mut res = Secret::<SIZE>::new();
-        Scalar::write(s, &mut res)
+        let bytes = s
+            .serialize()
             .map_err(|e| CryptoCoreError::GenericSerializationError(e.to_string()))?;
+        let mut res = Secret::<SIZE>::new();
+        Hash::hash(vec![&*bytes], &mut res)
+            .map_err(|e| CryptoCoreError::Shamir(format!("failed hashing bytes to seed: {e}")))?;
         Ok(res)
     }
 
@@ -101,7 +115,7 @@ where
         rng: &mut impl CryptoRng,
         thres: NonZeroUsize,
         count: NonZeroUsize,
-    ) -> Result<(Secret<SIZE>, Vec<ShamirShare<SIZE>>), CryptoCoreError> {
+    ) -> Result<(Secret<SIZE>, Vec<ShamirShare<Scalar>>), CryptoCoreError> {
         // A threshold equal to one makes no sense since it enables any party to
         // reconstruct the shared secret, while a threshold greater than the
         // number of parties makes no sense since it prevents any coalition of
@@ -130,11 +144,10 @@ where
 
         let shares =
             (1..=count.get()).try_fold(Vec::with_capacity(count.get()), |mut acc, index| {
-                let point = Self::poly_eval(&coeffs, &Self::ith_scalar(index));
                 let share = ShamirShare {
                     index: NonZeroUsize::new(index).expect("1 <= index <= count"),
                     thres,
-                    point: Self::scalar_to_secret(&point)?,
+                    e_i: Self::poly_eval(&coeffs, &Self::ith_scalar(index)),
                 };
                 acc.push(share);
                 Ok::<_, CryptoCoreError>(acc)
@@ -150,7 +163,7 @@ where
     /// in order to guarantee a successful computation, which implies that
     /// incorrect or malicious inputs (e.g. which index has been forged) quietly
     /// get an incorrect result.
-    fn lagrange_eval(index: &NonZeroUsize, shares: &[&ShamirShare<SIZE>]) -> Scalar {
+    fn lagrange_eval(index: &NonZeroUsize, shares: &[&ShamirShare<Scalar>]) -> Scalar {
         let (num, den) = {
             let xi = Self::ith_scalar(index.get());
             shares.iter().fold(
@@ -180,7 +193,7 @@ where
     ///
     /// Malicious inputs are not guarded against, but return a random value.
     pub fn merge(
-        shares: &BTreeMap<NonZeroUsize, ShamirShare<SIZE>>,
+        shares: &BTreeMap<NonZeroUsize, ShamirShare<Scalar>>,
     ) -> Result<Secret<SIZE>, CryptoCoreError> {
         let Some(first) = shares.values().next() else {
             return Err(CryptoCoreError::Shamir("no share were given".to_owned()));
@@ -197,13 +210,9 @@ where
             )));
         }
 
-        let acc = shares
-            .iter()
-            .try_fold(<Scalar as Zero>::zero(), |acc, share| {
-                let point = Scalar::read(&share.point)
-                    .map_err(|e| CryptoCoreError::Shamir(e.to_string()))?;
-                Ok::<_, CryptoCoreError>(acc + point * Self::lagrange_eval(&share.index, &shares))
-            })?;
+        let acc = shares.iter().fold(<Scalar as Zero>::zero(), |acc, share| {
+            acc + &share.e_i * &Self::lagrange_eval(&share.index, &shares)
+        });
 
         Self::scalar_to_secret(&acc)
     }
@@ -216,26 +225,27 @@ mod tests {
     use cosmian_crypto_base::{
         bytes_ser_de::test_serialization,
         shuffle_in_place,
-        traits::{Field, FixedSizeCBytes, Sampling},
+        traits::{Field, Sampling},
         CsRng,
     };
-    use cosmian_openssl_provider::p256::P256Scalar;
+    use cosmian_openssl_provider::{hash::Sha3_256, p256::P256Scalar};
     use cosmian_rust_curve25519_provider::R25519Scalar;
-    use std::{collections::BTreeMap, num::NonZeroUsize};
+    use std::{collections::BTreeMap, fmt::Debug, num::NonZeroUsize};
 
     #[test]
     fn test_openssl_sss() {
-        test_shamir_secret_sharing::<{ P256Scalar::LENGTH }, P256Scalar>()
+        test_shamir_secret_sharing::<{ Sha3_256::LENGTH }, P256Scalar, Sha3_256>()
     }
 
     #[test]
     fn test_dalek_sss() {
-        test_shamir_secret_sharing::<{ R25519Scalar::LENGTH }, R25519Scalar>()
+        test_shamir_secret_sharing::<{ Sha3_256::LENGTH }, R25519Scalar, Sha3_256>()
     }
 
     fn test_shamir_secret_sharing<
         const SIZE: usize,
-        Scalar: ZeroizeOnDrop + Sampling + Field + FixedSizeCBytes<SIZE>,
+        Scalar: Clone + Debug + ZeroizeOnDrop + Sampling + Field + Serializable,
+        Hash: HASH<SIZE>,
     >()
     where
         for<'a> &'a Scalar: Neg<Output = Scalar>,
@@ -248,7 +258,7 @@ mod tests {
         const COUNT: usize = 5;
 
         let mut rng = CsRng::from_entropy().unwrap();
-        let (secret, shares) = ShamirSecretSharing::<SIZE, Scalar>::split(
+        let (secret, shares) = ShamirSecretSharing::<SIZE, Scalar, Hash>::split(
             &mut rng,
             NonZeroUsize::try_from(THRES).unwrap(),
             NonZeroUsize::try_from(COUNT).unwrap(),
@@ -265,9 +275,10 @@ mod tests {
                 .iter()
                 .cloned()
                 .map(|share| (share.index, share))
-                .collect::<BTreeMap<NonZeroUsize, ShamirShare<SIZE>>>();
+                .collect::<BTreeMap<NonZeroUsize, ShamirShare<Scalar>>>();
 
-            let reconstructed_secret = ShamirSecretSharing::<SIZE, Scalar>::merge(&shares).unwrap();
+            let reconstructed_secret =
+                ShamirSecretSharing::<SIZE, Scalar, Hash>::merge(&shares).unwrap();
 
             assert_eq!(secret, reconstructed_secret);
         }
@@ -279,9 +290,10 @@ mod tests {
                 .take(THRES)
                 .cloned()
                 .map(|share| (share.index, share))
-                .collect::<BTreeMap<NonZeroUsize, ShamirShare<SIZE>>>();
+                .collect::<BTreeMap<NonZeroUsize, ShamirShare<Scalar>>>();
 
-            let reconstructed_secret = ShamirSecretSharing::<SIZE, Scalar>::merge(&shares).unwrap();
+            let reconstructed_secret =
+                ShamirSecretSharing::<SIZE, Scalar, Hash>::merge(&shares).unwrap();
 
             assert_eq!(secret, reconstructed_secret);
         }
@@ -293,13 +305,13 @@ mod tests {
                 .take(THRES - 1)
                 .cloned()
                 .map(|share| (share.index, share))
-                .collect::<BTreeMap<NonZeroUsize, ShamirShare<SIZE>>>();
+                .collect::<BTreeMap<NonZeroUsize, ShamirShare<Scalar>>>();
 
-            assert!(ShamirSecretSharing::<SIZE, Scalar>::merge(&shares).is_err());
+            assert!(ShamirSecretSharing::<SIZE, Scalar, Hash>::merge(&shares).is_err());
         }
 
         {
-            let (_, new_shares) = ShamirSecretSharing::<SIZE, Scalar>::split(
+            let (_, new_shares) = ShamirSecretSharing::<SIZE, Scalar, Hash>::split(
                 &mut rng,
                 NonZeroUsize::try_from(THRES).unwrap(),
                 NonZeroUsize::try_from(COUNT).unwrap(),
@@ -323,16 +335,17 @@ mod tests {
             let shares = shares
                 .into_iter()
                 .map(|share| (share.index, share))
-                .collect::<BTreeMap<NonZeroUsize, ShamirShare<SIZE>>>();
+                .collect::<BTreeMap<NonZeroUsize, ShamirShare<Scalar>>>();
 
-            let reconstructed_secret = ShamirSecretSharing::<SIZE, Scalar>::merge(&shares).unwrap();
+            let reconstructed_secret =
+                ShamirSecretSharing::<SIZE, Scalar, Hash>::merge(&shares).unwrap();
 
             assert_ne!(secret, reconstructed_secret);
         }
 
         {
             // A threshold equal to the number of shares is valid.
-            let (new_secret, new_shares) = ShamirSecretSharing::<SIZE, Scalar>::split(
+            let (new_secret, new_shares) = ShamirSecretSharing::<SIZE, Scalar, Hash>::split(
                 &mut rng,
                 NonZeroUsize::try_from(COUNT).unwrap(),
                 NonZeroUsize::try_from(COUNT).unwrap(),
@@ -347,10 +360,10 @@ mod tests {
                     .iter()
                     .cloned()
                     .map(|share| (share.index, share))
-                    .collect::<BTreeMap<NonZeroUsize, ShamirShare<SIZE>>>();
+                    .collect::<BTreeMap<NonZeroUsize, ShamirShare<Scalar>>>();
 
                 let reconstructed_secret =
-                    ShamirSecretSharing::<SIZE, Scalar>::merge(&shares).unwrap();
+                    ShamirSecretSharing::<SIZE, Scalar, Hash>::merge(&shares).unwrap();
 
                 assert_eq!(new_secret, reconstructed_secret);
             }
@@ -362,15 +375,15 @@ mod tests {
                     .take(COUNT - 1)
                     .cloned()
                     .map(|share| (share.index, share))
-                    .collect::<BTreeMap<NonZeroUsize, ShamirShare<SIZE>>>();
+                    .collect::<BTreeMap<NonZeroUsize, ShamirShare<Scalar>>>();
 
-                assert!(ShamirSecretSharing::<SIZE, Scalar>::merge(&shares).is_err());
+                assert!(ShamirSecretSharing::<SIZE, Scalar, Hash>::merge(&shares).is_err());
             }
         }
 
         {
             // A threshold greater than the number of shares is invalid.
-            let res = ShamirSecretSharing::<SIZE, Scalar>::split(
+            let res = ShamirSecretSharing::<SIZE, Scalar, Hash>::split(
                 &mut rng,
                 NonZeroUsize::try_from(COUNT + 1).unwrap(),
                 NonZeroUsize::try_from(COUNT).unwrap(),
