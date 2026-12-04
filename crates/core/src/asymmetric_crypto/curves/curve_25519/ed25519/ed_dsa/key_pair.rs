@@ -25,6 +25,7 @@ impl Keypair for Ed25519Keypair {
 pub struct Ed25519Signature {
     pub(crate) signature: ed25519_dalek::Signature,
 }
+
 impl Ed25519Signature {
     #[must_use]
     pub fn to_vec(&self) -> Vec<u8> {
@@ -58,20 +59,20 @@ impl FixedSizeCBytes<{ Ed25519PrivateKey::LENGTH + Ed25519PublicKey::LENGTH }> f
     fn try_from_bytes(bytes: [u8; Self::LENGTH]) -> Result<Self, crate::CryptoCoreError> {
         let private_key = Ed25519PrivateKey::try_from_bytes(
             bytes[..Ed25519PrivateKey::LENGTH].try_into().map_err(|_| {
-                crate::CryptoCoreError::InvalidBytesLength(
-                    "key pair (private key)".to_string(),
-                    Ed25519PrivateKey::LENGTH,
-                    None,
-                )
+                crate::CryptoCoreError::InvalidBytesLength {
+                    msg: "key pair (private key)".to_string(),
+                    given: Ed25519PrivateKey::LENGTH,
+                    expected: None,
+                }
             })?,
         )?;
         let public_key = Ed25519PublicKey::try_from_bytes(
             bytes[Ed25519PrivateKey::LENGTH..].try_into().map_err(|_| {
-                crate::CryptoCoreError::InvalidBytesLength(
-                    "key pair (public key)".to_string(),
-                    Ed25519PrivateKey::LENGTH,
-                    None,
-                )
+                crate::CryptoCoreError::InvalidBytesLength {
+                    msg: "key pair (public key)".to_string(),
+                    given: Ed25519PrivateKey::LENGTH,
+                    expected: None,
+                }
             })?,
         )?;
         Ok(Self {
