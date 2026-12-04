@@ -5,7 +5,7 @@ use crate::{
 use cosmian_crypto_base::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
     implement_abelian_group, implement_monoid_arithmetic,
-    reexport::{rand_core::CryptoRngCore, zeroize::ZeroizeOnDrop},
+    reexport::{rand_core::CryptoRng, zeroize::ZeroizeOnDrop},
     traits::{AbelianGroup, Group, Monoid, One, Sampling},
     Error,
 };
@@ -64,7 +64,7 @@ impl Debug for P256Point {
 }
 
 impl Sampling for P256Point {
-    fn random(rng: &mut impl CryptoRngCore) -> Self {
+    fn random(rng: &mut impl CryptoRng) -> Self {
         P256Scalar::random(rng).into()
     }
 }
@@ -267,17 +267,14 @@ impl Serializable for P256Point {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cosmian_crypto_base::{
-        bytes_ser_de::test_serialization, reexport::rand_core::SeedableRng,
-        traits::tests::test_group, CsRng,
-    };
+    use cosmian_crypto_base::{bytes_ser_de::test_serialization, traits::tests::test_group, CsRng};
 
     #[test]
     fn test_p256_point() {
         test_group::<P256Point>();
 
         // Test serialization.
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let p = P256Point::random(&mut rng);
         test_serialization(&p).unwrap();
     }

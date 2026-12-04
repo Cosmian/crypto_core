@@ -1,6 +1,6 @@
 use crate::{
     bytes_ser_de::Serializable,
-    reexport::{rand_core::CryptoRngCore, zeroize::ZeroizeOnDrop},
+    reexport::{rand_core::CryptoRng, zeroize::ZeroizeOnDrop},
     traits::{cyclic_group_to_kem::error::KemError, CyclicGroup, Field, Sampling, KDF, KEM, NIKE},
     SymmetricKey,
 };
@@ -63,14 +63,14 @@ where
     type Error = KemError<KEY_LENGTH, Group, Kdf>;
 
     fn keygen(
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<(Self::DecapsulationKey, Self::EncapsulationKey), Self::Error> {
         <Group as NIKE>::keygen(rng).map_err(Self::Error::Nike)
     }
 
     fn enc(
         ek: &Self::EncapsulationKey,
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<(SymmetricKey<KEY_LENGTH>, Self::Encapsulation), Self::Error> {
         let (sk, pk) = Self::keygen(rng)?;
         let ss = <Group as NIKE>::shared_secret(&sk, ek).map_err(Self::Error::Nike)?;

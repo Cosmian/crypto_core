@@ -5,7 +5,7 @@ use std::ops::DerefMut;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::{bytes_ser_de::Serializable, Error};
-use crate::{reexport::rand_core::CryptoRngCore, traits::Sampling, Secret};
+use crate::{reexport::rand_core::CryptoRng, traits::Sampling, Secret};
 
 /// A type that holds symmetric key of a fixed  size.
 ///
@@ -14,13 +14,13 @@ use crate::{reexport::rand_core::CryptoRngCore, traits::Sampling, Secret};
 pub struct SymmetricKey<const LENGTH: usize>(Secret<LENGTH>);
 
 impl<const LENGTH: usize> SymmetricKey<LENGTH> {
-    pub fn new(rng: &mut impl CryptoRngCore) -> Self {
+    pub fn new(rng: &mut impl CryptoRng) -> Self {
         Self::random(rng)
     }
 }
 
 impl<const LENGTH: usize> Sampling for SymmetricKey<LENGTH> {
-    fn random(rng: &mut impl CryptoRngCore) -> Self {
+    fn random(rng: &mut impl CryptoRng) -> Self {
         Self(Secret::random(rng))
     }
 }
@@ -76,16 +76,13 @@ impl<const LENGTH: usize> Serializable for SymmetricKey<LENGTH> {
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        bytes_ser_de::test_serialization, reexport::rand_core::SeedableRng, traits::Sampling,
-        CsRng, SymmetricKey,
-    };
+    use crate::{bytes_ser_de::test_serialization, traits::Sampling, CsRng, SymmetricKey};
 
     const KEY_LENGTH: usize = 32;
 
     #[test]
     fn test_key() {
-        let mut cs_rng = CsRng::from_entropy();
+        let mut cs_rng = CsRng::from_entropy().unwrap();
         let key_1 = SymmetricKey::<KEY_LENGTH>::random(&mut cs_rng);
         assert_eq!(KEY_LENGTH, key_1.len());
         let key_2 = SymmetricKey::random(&mut cs_rng);

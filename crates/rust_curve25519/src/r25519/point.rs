@@ -4,7 +4,7 @@ use cosmian_crypto_base::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
     implement_abelian_group, implement_monoid_arithmetic,
     reexport::{
-        rand_core::CryptoRngCore,
+        rand_core::CryptoRng,
         zeroize::{Zeroize, ZeroizeOnDrop},
     },
     traits::{AbelianGroup, Group, Monoid, One, Sampling},
@@ -54,7 +54,7 @@ impl Monoid for R25519Point {
 }
 
 impl Sampling for R25519Point {
-    fn random(rng: &mut impl CryptoRngCore) -> Self {
+    fn random(rng: &mut impl CryptoRng) -> Self {
         Self::one() * R25519Scalar::random(rng)
     }
 }
@@ -152,7 +152,6 @@ mod test {
     use super::{R25519Point, R25519Scalar};
     use cosmian_crypto_base::{
         bytes_ser_de::test_serialization,
-        reexport::rand_core::SeedableRng,
         traits::{tests::test_abelian_group, One, Sampling},
         CsRng,
     };
@@ -164,7 +163,7 @@ mod test {
 
     #[test]
     fn test_public_key_serialization() {
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let sk = R25519Scalar::random(&mut rng);
         let pk = R25519Point::one() * &sk;
         test_serialization(&pk).unwrap();

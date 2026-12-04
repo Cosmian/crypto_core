@@ -17,6 +17,4 @@ path = "src/lib.rs"
 
 [dependencies]
 cosmian_crypto_base = { path = "../base", version = "3.0" }
-elliptic-curve = { workspace = true }
 p256 = { workspace = true }
-p384 = { workspace = true }
