@@ -7,12 +7,12 @@ use cosmian_rust_curve25519_provider::{Ed25519, R25519};
 use criterion::{criterion_group, criterion_main, Criterion};
 
 fn bench_curve25519(c: &mut Criterion) {
-    bench_nike::<R25519>("R25519 NIKE", c);
+    bench_nike::<R25519>("Dalek R25519 NIKE", c);
     bench_kem::<
         { R25519::R25519_KEY_LENGTH },
         GenericKem<{ R25519::R25519_KEY_LENGTH }, R25519, Kdf256>,
-    >("R25519 KEM", c);
-    bench_signature::<Ed25519>("Ed25519", c);
+    >("Dalek R25519 KEM", c);
+    bench_signature::<Ed25519>("Dalek Ed25519", c);
 }
 
 criterion_group!(
