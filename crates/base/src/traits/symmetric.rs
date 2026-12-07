@@ -1,4 +1,4 @@
-use crate::{bytes_ser_de::Serializable, reexport::zeroize::Zeroizing, Error, SymmetricKey};
+use crate::{reexport::zeroize::Zeroizing, Error, SymmetricKey};
 
 /// Authenticated Encryption scheme.
 ///
@@ -44,15 +44,12 @@ pub trait AE_InPlace<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const T
 pub trait AE<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize>:
     AE_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>
 {
-    type Plaintext: AsRef<[u8]>;
-    type Ciphertext: AsRef<[u8]> + PartialEq + Eq + Serializable;
-
     /// Encrypts the given plaintext using the given nonce and key.
     fn encrypt(
         key: &SymmetricKey<KEY_LENGTH>,
         ptx: &[u8],
         nonce: &[u8; NONCE_LENGTH],
-    ) -> Result<Self::Ciphertext, Self::Error>;
+    ) -> Result<Vec<u8>, Self::Error>;
 
     /// Decrypts the given ciphertext using the given nonce and key.
     ///
@@ -61,7 +58,10 @@ pub trait AE<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGT
     /// Returns an error if the length of the ciphertext is smaller than
     /// NONCE_LENGTH + TAG_LENGTH or if the integrity of the ciphertext could
     /// not be verified.
-    fn decrypt(key: &SymmetricKey<KEY_LENGTH>, ptx: &[u8]) -> Result<Self::Plaintext, Self::Error>;
+    fn decrypt(
+        key: &SymmetricKey<KEY_LENGTH>,
+        ctx: &[u8],
+    ) -> Result<Zeroizing<Vec<u8>>, Self::Error>;
 }
 
 // An AE in place trivially implements an AEAD.
@@ -74,16 +74,11 @@ impl<
 where
     E::Error: From<Error>,
 {
-    type Plaintext = Zeroizing<Vec<u8>>;
-
-    // CIPHERTEXT = NONCE || TAG || ENCRYPTED PLAINTEXT
-    type Ciphertext = Vec<u8>;
-
     fn encrypt(
         key: &SymmetricKey<KEY_LENGTH>,
         ptx: &[u8],
         nonce: &[u8; NONCE_LENGTH],
-    ) -> Result<Self::Ciphertext, Self::Error> {
+    ) -> Result<Vec<u8>, Self::Error> {
         let mut ctx = vec![0; NONCE_LENGTH + TAG_LENGTH + ptx.len()];
         ctx[..NONCE_LENGTH].copy_from_slice(nonce);
         ctx[NONCE_LENGTH + TAG_LENGTH..].copy_from_slice(ptx);
@@ -92,7 +87,10 @@ where
         Ok(ctx)
     }
 
-    fn decrypt(key: &SymmetricKey<KEY_LENGTH>, ctx: &[u8]) -> Result<Self::Plaintext, Self::Error> {
+    fn decrypt(
+        key: &SymmetricKey<KEY_LENGTH>,
+        ctx: &[u8],
+    ) -> Result<Zeroizing<Vec<u8>>, Self::Error> {
         if ctx.len() < TAG_LENGTH + NONCE_LENGTH {
             return Err(Error::DecryptionError.into());
         }
@@ -430,5 +428,72 @@ pub fn test_sha256<Sha256: SHA256>() {
                 0x19, 0xdb, 0x06, 0xc1,
             ]
         )
+    }
+}
+
+#[cfg(feature = "test-utils")]
+pub mod benches {
+    use crate::{
+        traits::{
+            symmetric::{AE, HASH},
+            Sampling,
+        },
+        CsRng, SymmetricKey,
+    };
+    use criterion::Criterion;
+
+    pub fn bench_hash<const LENGTH: usize, Hash: HASH<LENGTH>>(name: &str, c: &mut Criterion) {
+        let mut rng = CsRng::from_entropy().unwrap();
+
+        let msg = rng.draw::<32>();
+        c.bench_function(&format!("{}/32", name), |b| {
+            b.iter(|| {
+                let mut buf = [0; LENGTH];
+                Hash::hash(vec![&msg], &mut buf).unwrap();
+                buf
+            });
+        });
+
+        let msg = rng.draw::<1024>();
+        c.bench_function(&format!("{}/1024", name), |b| {
+            b.iter(|| {
+                let mut buf = [0; LENGTH];
+                Hash::hash(vec![&msg], &mut buf).unwrap();
+                buf
+            });
+        });
+
+        let msg = rng.draw::<{ 1024 * 1024 }>();
+        c.bench_function(&format!("{}/{}", name, 1024 * 1024), |b| {
+            b.iter(|| {
+                let mut buf = [0; LENGTH];
+                Hash::hash(vec![&msg], &mut buf).unwrap();
+                buf
+            });
+        });
+    }
+
+    pub fn bench_ae<
+        const KEY_LENGTH: usize,
+        const TAG_LENGTH: usize,
+        const NONCE_LENGTH: usize,
+        Ae: AE<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+    >(
+        name: &str,
+        c: &mut Criterion,
+    ) {
+        let mut rng = CsRng::from_entropy().unwrap();
+        let msg = rng.draw::<32>();
+        let key = SymmetricKey::<{ KEY_LENGTH }>::random(&mut rng);
+        let nonce = rng.draw::<{ NONCE_LENGTH }>();
+        let ctx = Ae::encrypt(&key, &msg, &nonce).unwrap();
+
+        c.bench_function(&format!("{}/Encrypt", name), |b| {
+            b.iter(|| Ae::encrypt(&key, &msg, &nonce).unwrap());
+        });
+
+        c.bench_function(&format!("{}/Decrypt", name), |b| {
+            b.iter(|| Ae::decrypt(&key, &ctx).unwrap());
+        });
     }
 }

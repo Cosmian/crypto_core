@@ -268,6 +268,7 @@ dependencies = [
 name = "cosmian_crypto_base"
 version = "3.1.0"
 dependencies = [
+ "criterion",
  "gensym",
  "getrandom",
  "leb128",
@@ -297,6 +298,7 @@ name = "cosmian_libcrux_provider"
 version = "1.0.0"
 dependencies = [
  "cosmian_crypto_base",
+ "criterion",
  "libcrux-ml-kem",
  "libcrux-sha2",
  "libcrux-sha3",
@@ -318,6 +320,7 @@ version = "1.0.0"
 dependencies = [
  "cosmian_crypto_base",
  "cosmian_crypto_core",
+ "criterion",
  "curve25519-dalek",
  "ed25519-dalek",
 ]

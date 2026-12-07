@@ -26,8 +26,7 @@ mod tests {
         kem::MonadicKEM,
     };
     use cosmian_crypto_base::traits::{
-        kem_combiner::KemCombiner,
-        kem_to_pke::GenericPKE,
+        asymmetric::{kem_combiner::KemCombiner, kem_to_pke::GenericPKE},
         tests::{test_cyclic_group, test_kem, test_nike, test_pke},
     };
     use cosmian_crypto_core::Aes256Gcm;

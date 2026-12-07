@@ -4,7 +4,7 @@ use cosmian_crypto_base::{
         rand_core::CryptoRng,
         zeroize::{Zeroize, ZeroizeOnDrop},
     },
-    traits::SignatureScheme,
+    traits::asymmetric::SignatureScheme,
     Error,
 };
 use ed25519_dalek::Signer;

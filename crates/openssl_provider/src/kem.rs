@@ -2,7 +2,11 @@ use crate::{kem::error::KemError, FFIMonad};
 use cosmian_crypto_base::{
     bytes_ser_de::Serializable,
     reexport::{rand_core::CryptoRng, zeroize::ZeroizeOnDrop},
-    traits::{CyclicGroup, Field, Sampling, KDF, KEM, NIKE},
+    traits::{
+        asymmetric::{KEM, NIKE},
+        symmetric::KDF,
+        CyclicGroup, Field, Sampling,
+    },
     SymmetricKey,
 };
 use std::{
@@ -36,9 +40,12 @@ where
 impl<const KEY_LENGTH: usize, Group: Debug + CyclicGroup, Kdf: Debug + KDF<KEY_LENGTH>>
     KEM<KEY_LENGTH> for MonadicKEM<KEY_LENGTH, Group, Kdf>
 where
-    Group::Element: Debug + FFIMonad + Serializable + ZeroizeOnDrop,
-    Group::Multiplicity:
-        Debug + FFIMonad<Error = <Group::Element as FFIMonad>::Error> + Sampling + ZeroizeOnDrop,
+    Group::Element: Debug + FFIMonad + ZeroizeOnDrop + Serializable,
+    Group::Multiplicity: Debug
+        + FFIMonad<Error = <Group::Element as FFIMonad>::Error>
+        + Sampling
+        + ZeroizeOnDrop
+        + Serializable,
     for<'a> &'a Group::Element: Neg<Output = Group::Element>,
     for<'a, 'b> &'a Group::Element: Add<&'b Group::Element, Output = Group::Element>,
     for<'a, 'b> &'a Group::Element: Sub<&'b Group::Element, Output = Group::Element>,
