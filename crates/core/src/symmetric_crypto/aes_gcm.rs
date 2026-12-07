@@ -1,4 +1,4 @@
-use crate::{traits::AEAD_InPlace, CryptoCoreError, SymmetricKey};
+use crate::{traits::symmetric::AEAD_InPlace, CryptoCoreError, SymmetricKey};
 use aead::{inout::InOutBuf, AeadInOut, Key, KeyInit, Nonce, Tag};
 use aes_gcm::{Aes128Gcm as Aes128GcmLib, Aes256Gcm as Aes256GcmLib};
 use cosmian_crypto_base::traits::providers::Aes256GcmProvider;
@@ -97,7 +97,7 @@ impl AEAD_InPlace<{ Self::KEY_LENGTH }, { Self::NONCE_LENGTH }, { Self::TAG_LENG
 mod tests {
     use crate::{
         symmetric_crypto::{nonce::Nonce, Aes128Gcm, Aes256Gcm},
-        traits::{Sampling, AEAD},
+        traits::{symmetric::AEAD, Sampling},
         CsRng, SymmetricKey,
     };
 

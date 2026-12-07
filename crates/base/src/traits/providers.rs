@@ -1,4 +1,4 @@
-use crate::traits::{AEAD_InPlace, CyclicGroup, Field, KEM};
+use crate::traits::{asymmetric::KEM, symmetric::AEAD_InPlace, CyclicGroup, Field};
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
 /// Provider implementing AES256-GCM.

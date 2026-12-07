@@ -35,7 +35,9 @@ mod tests {
 
     #[test]
     fn test_r25519_kem() {
-        use cosmian_crypto_base::traits::{cyclic_group_to_kem::GenericKem, tests::test_kem};
+        use cosmian_crypto_base::traits::{
+            asymmetric::cyclic_group_to_kem::GenericKem, tests::test_kem,
+        };
 
         const R25519_KEY_LENGTH: usize = 32;
         type R25519Kem = GenericKem<R25519_KEY_LENGTH, R25519, Kdf256>;

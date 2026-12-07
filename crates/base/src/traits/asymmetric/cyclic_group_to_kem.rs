@@ -1,7 +1,11 @@
 use crate::{
     bytes_ser_de::Serializable,
     reexport::{rand_core::CryptoRng, zeroize::ZeroizeOnDrop},
-    traits::{cyclic_group_to_kem::error::KemError, CyclicGroup, Field, Sampling, KDF, KEM, NIKE},
+    traits::{
+        asymmetric::{cyclic_group_to_kem::error::KemError, KEM, NIKE},
+        symmetric::KDF,
+        CyclicGroup, Field, Sampling,
+    },
     SymmetricKey,
 };
 use std::{
@@ -38,8 +42,8 @@ where
 impl<const KEY_LENGTH: usize, Group: Debug + CyclicGroup, Kdf: Debug + KDF<KEY_LENGTH>>
     KEM<KEY_LENGTH> for GenericKem<KEY_LENGTH, Group, Kdf>
 where
-    Group::Element: Debug + Serializable + ZeroizeOnDrop,
-    Group::Multiplicity: Sampling + ZeroizeOnDrop,
+    Group::Element: Debug + ZeroizeOnDrop + Serializable,
+    Group::Multiplicity: Sampling + ZeroizeOnDrop + Serializable,
     for<'a> &'a Group::Element: Neg<Output = Group::Element>,
     for<'a, 'b> &'a Group::Element: Add<&'b Group::Element, Output = Group::Element>,
     for<'a, 'b> &'a Group::Element: Sub<&'b Group::Element, Output = Group::Element>,

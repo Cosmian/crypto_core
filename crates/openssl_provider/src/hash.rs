@@ -1,7 +1,7 @@
 use crate::error::Error;
 use cosmian_crypto_base::{
     reexport::zeroize::Zeroize,
-    traits::{HASH, XOF},
+    traits::symmetric::{HASH, XOF},
 };
 use openssl::hash::{Hasher, MessageDigest};
 

@@ -1,6 +1,6 @@
 use crate::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
-    traits::{KDF, KEM},
+    traits::{asymmetric::KEM, symmetric::KDF},
     Error, SymmetricKey,
 };
 use error::KemError;
