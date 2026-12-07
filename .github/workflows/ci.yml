@@ -6,12 +6,8 @@ on: push
 jobs:
   cargo-lint:
     uses: Cosmian/reusable_workflows/.github/workflows/cargo-lint.yml@develop
-    with:
-      toolchain: stable
   cargo-semver:
     uses: Cosmian/reusable_workflows/.github/workflows/cargo-semver.yml@develop
-    with:
-      toolchain: stable
   wasm:
     runs-on: ubuntu-latest
     steps:
@@ -43,7 +39,5 @@ jobs:
           args: check --feature-powerset --clean-per-run --no-dev-deps
   cargo-publish:
     uses: Cosmian/reusable_workflows/.github/workflows/cargo-publish-workspace.yml@develop
-    with:
-      toolchain: stable
     secrets:
       token: ${{ secrets.CRATES_IO }}
