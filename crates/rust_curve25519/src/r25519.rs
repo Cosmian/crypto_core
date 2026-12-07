@@ -17,6 +17,10 @@ impl CyclicGroup for R25519 {
 
 impl R25519GroupProvider for R25519 {}
 
+impl R25519 {
+    pub const R25519_KEY_LENGTH: usize = 32;
+}
+
 #[cfg(test)]
 mod tests {
     use crate::R25519;
