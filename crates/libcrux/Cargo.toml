@@ -18,6 +18,7 @@ path = "src/lib.rs"
 [[bench]]
 harness = false
 name = "benches"
+required-features = ["cosmian_crypto_base/test-utils"]
 
 [dependencies]
 cosmian_crypto_base = { path = "../base", version = "3.1.0"}

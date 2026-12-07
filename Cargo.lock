@@ -320,6 +320,7 @@ version = "1.0.0"
 dependencies = [
  "cosmian_crypto_base",
  "cosmian_crypto_core",
+ "criterion",
  "curve25519-dalek",
  "ed25519-dalek",
 ]
