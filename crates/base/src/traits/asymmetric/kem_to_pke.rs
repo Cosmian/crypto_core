@@ -1,6 +1,6 @@
 use crate::{
     reexport::zeroize::Zeroizing,
-    traits::{AE_InPlace, AE, XOF},
+    traits::symmetric::{AE_InPlace, AE, XOF},
 };
 
 use super::*;
@@ -30,8 +30,8 @@ impl<
         E: Debug + AE<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
     > PKE for GenericPKE<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, E>
 {
-    type Plaintext = E::Plaintext;
-    type Ciphertext = (Kem::Encapsulation, E::Ciphertext);
+    type Plaintext = Zeroizing<Vec<u8>>;
+    type Ciphertext = (Kem::Encapsulation, Vec<u8>);
     type PublicKey = Kem::EncapsulationKey;
     type SecretKey = Kem::DecapsulationKey;
     type Error = PkeError<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, E>;

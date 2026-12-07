@@ -12,7 +12,7 @@ pub mod kem_to_pke;
 
 /// Non-Interactive Key Exchange.
 pub trait NIKE {
-    type SecretKey: ZeroizeOnDrop;
+    type SecretKey: Serializable + ZeroizeOnDrop;
     type PublicKey: Serializable + for<'z> From<&'z Self::SecretKey>;
 
     /// The shared secret is not always a symmetric key, as such it is not
@@ -37,7 +37,7 @@ pub trait NIKE {
 impl<T: CyclicGroup> NIKE for T
 where
     T::Element: ZeroizeOnDrop + Serializable,
-    T::Multiplicity: Sampling + ZeroizeOnDrop,
+    T::Multiplicity: Sampling + ZeroizeOnDrop + Serializable,
     for<'a> &'a T::Element: Neg<Output = T::Element>,
     for<'a, 'b> &'a T::Element: Add<&'b T::Element, Output = T::Element>,
     for<'a, 'b> &'a T::Element: Sub<&'b T::Element, Output = T::Element>,
@@ -120,7 +120,7 @@ where
 impl<T: CyclicGroup> KeyHomomorphicNike for T
 where
     T::Element: ZeroizeOnDrop + Serializable,
-    T::Multiplicity: Sampling + ZeroizeOnDrop,
+    T::Multiplicity: Sampling + ZeroizeOnDrop + Serializable,
     for<'a> &'a T::Element: Neg<Output = T::Element>,
     for<'a, 'b> &'a T::Element: Add<&'b T::Element, Output = T::Element>,
     for<'a, 'b> &'a T::Element: Sub<&'b T::Element, Output = T::Element>,
@@ -141,7 +141,7 @@ where
 pub trait KEM<const KEY_LENGTH: usize> {
     type Encapsulation: PartialEq + Serializable;
     type EncapsulationKey: PartialEq + Serializable;
-    type DecapsulationKey: ZeroizeOnDrop;
+    type DecapsulationKey: ZeroizeOnDrop + Serializable;
 
     type Error: std::error::Error;
 
@@ -216,7 +216,7 @@ pub trait PKE {
 pub trait SignatureScheme {
     type Signature: PartialEq + Serializable;
     type VerifyingKey: PartialEq + Serializable;
-    type SigningKey: ZeroizeOnDrop;
+    type SigningKey: ZeroizeOnDrop + Serializable;
     type Error: std::error::Error;
 
     fn keygen(
@@ -252,5 +252,78 @@ impl<T: SignatureScheme> AuthenticationScheme for T {
 
     fn verify(vk: &Self::VerifyingKey, msg: &[u8], seal: &Self::Proof) -> Result<(), Self::Error> {
         Self::verify(vk, msg, seal)
+    }
+}
+
+#[cfg(feature = "test-utils")]
+pub mod benches {
+    use crate::{
+        bytes_ser_de::{bench::bench_serialization, Serializable},
+        traits::asymmetric::{SignatureScheme, KEM, NIKE},
+        CsRng,
+    };
+    use criterion::Criterion;
+
+    pub fn bench_nike<Nike: NIKE>(name: &str, c: &mut Criterion) {
+        let mut rng = CsRng::from_entropy().unwrap();
+
+        let (sk, pk) = Nike::keygen(&mut rng).unwrap();
+
+        c.bench_function(&format!("{}/Keygen", name), |b| {
+            b.iter(|| Nike::keygen(&mut rng).unwrap());
+        });
+
+        c.bench_function(&format!("{}/Encapsulation", name), |b| {
+            b.iter(|| Nike::shared_secret(&sk, &pk).unwrap());
+        });
+
+        bench_serialization(&format!("{} SK", name), &sk, c);
+        bench_serialization(&format!("{} PK", name), &pk, c);
+    }
+
+    pub fn bench_kem<const KEY_LENGTH: usize, Kem: KEM<KEY_LENGTH>>(name: &str, c: &mut Criterion)
+    where
+        Kem::DecapsulationKey: Serializable,
+    {
+        let mut rng = CsRng::from_entropy().unwrap();
+        let (dk, ek) = Kem::keygen(&mut rng).unwrap();
+        let (_key, enc) = Kem::enc(&ek, &mut rng).unwrap();
+
+        c.bench_function(&format!("{}/Keygen", name), |b| {
+            b.iter(|| Kem::keygen(&mut rng).unwrap());
+        });
+
+        c.bench_function(&format!("{}/Encapsulation", name), |b| {
+            b.iter(|| Kem::enc(&ek, &mut rng).unwrap());
+        });
+
+        c.bench_function(&format!("{}/Decapsulation", name), |b| {
+            b.iter(|| Kem::dec(&dk, &enc).unwrap());
+        });
+
+        bench_serialization(&format!("{} DK", name), &dk, c);
+        bench_serialization(&format!("{} EK", name), &ek, c);
+    }
+
+    pub fn bench_signature<Sig: SignatureScheme>(name: &str, c: &mut Criterion) {
+        let mut rng = CsRng::from_entropy().unwrap();
+        let msg = rng.draw::<32>();
+        let (sk, vk) = Sig::keygen(&mut rng).unwrap();
+        let sig = Sig::sign(&sk, &msg, &mut rng).unwrap();
+
+        c.bench_function(&format!("{}/Keygen", name), |b| {
+            b.iter(|| Sig::keygen(&mut rng).unwrap());
+        });
+
+        c.bench_function(&format!("{}/Sign", name), |b| {
+            b.iter(|| Sig::sign(&sk, &msg, &mut rng).unwrap());
+        });
+
+        c.bench_function(&format!("{}/Verify", name), |b| {
+            b.iter(|| Sig::verify(&vk, &msg, &sig).unwrap());
+        });
+
+        bench_serialization(&format!("{} SK", name), &sk, c);
+        bench_serialization(&format!("{} VK", name), &vk, c);
     }
 }

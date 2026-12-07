@@ -2,7 +2,7 @@ use crate::CryptoCoreError;
 use cosmian_crypto_base::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
     reexport::{rand_core::CryptoRng, zeroize::ZeroizeOnDrop},
-    traits::{Field, One, Sampling, Zero, HASH},
+    traits::{symmetric::HASH, Field, One, Sampling, Zero},
     Secret,
 };
 use std::{

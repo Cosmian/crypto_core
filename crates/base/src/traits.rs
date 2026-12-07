@@ -9,11 +9,8 @@ use std::{
 };
 use zeroize::{ZeroizeOnDrop, Zeroizing};
 
-mod asymmetric;
-mod symmetric;
-
-pub use asymmetric::*;
-pub use symmetric::*;
+pub mod asymmetric;
+pub mod symmetric;
 
 pub mod macros;
 pub mod providers;

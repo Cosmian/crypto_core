@@ -1,4 +1,4 @@
-use crate::{traits::KDF_InPlace, CryptoCoreError};
+use crate::{traits::symmetric::KDF_InPlace, CryptoCoreError};
 pub use tiny_keccak::{Hasher, Shake};
 
 #[derive(Debug, Clone, Copy)]
