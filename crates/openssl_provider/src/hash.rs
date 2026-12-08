@@ -1,12 +1,17 @@
 use crate::error::Error;
 use cosmian_crypto_base::{
     reexport::zeroize::Zeroize,
-    traits::symmetric::{HASH, XOF},
+    traits::{
+        symmetric::{HASH, XOF},
+        Name,
+    },
 };
 use openssl::hash::{Hasher, MessageDigest};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sha256;
+
+impl Name for Sha256 {}
 
 impl HASH<32> for Sha256 {
     type State = Hasher;
@@ -33,6 +38,8 @@ impl HASH<32> for Sha256 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sha3_256;
 
+impl Name for Sha3_256 {}
+
 impl HASH<32> for Sha3_256 {
     type State = Hasher;
 
@@ -57,6 +64,8 @@ impl HASH<32> for Sha3_256 {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Shake256;
+
+impl Name for Shake256 {}
 
 impl XOF for Shake256 {
     type State = Hasher;

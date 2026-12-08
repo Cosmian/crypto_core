@@ -1,10 +1,15 @@
 use crate::{traits::symmetric::AEAD_InPlace, CryptoCoreError, SymmetricKey};
 use aead::{inout::InOutBuf, AeadInOut, Key, KeyInit, Nonce, Tag};
 use aes_gcm::{Aes128Gcm as Aes128GcmLib, Aes256Gcm as Aes256GcmLib};
-use cosmian_crypto_base::traits::providers::Aes256GcmProvider;
+use cosmian_crypto_base::{
+    impl_encryption_scheme_for_aead,
+    traits::{providers::Aes256GcmProvider, symmetric::AEAD, EncryptionScheme, Name},
+};
 
-#[derive(Debug)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Aes256Gcm;
+
+impl Name for Aes256Gcm {}
 
 impl Aes256Gcm {
     pub const KEY_LENGTH: usize = 32;
@@ -49,8 +54,10 @@ impl AEAD_InPlace<{ Self::KEY_LENGTH }, { Self::NONCE_LENGTH }, { Self::TAG_LENG
 
 impl Aes256GcmProvider for Aes256Gcm {}
 
-#[derive(Debug)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Aes128Gcm;
+
+impl Name for Aes128Gcm {}
 
 impl Aes128Gcm {
     pub const KEY_LENGTH: usize = 16;
@@ -93,13 +100,18 @@ impl AEAD_InPlace<{ Self::KEY_LENGTH }, { Self::NONCE_LENGTH }, { Self::TAG_LENG
     }
 }
 
+impl_encryption_scheme_for_aead!(Aes128Gcm);
+impl_encryption_scheme_for_aead!(Aes256Gcm);
+
 #[cfg(test)]
 mod tests {
     use crate::{
         symmetric_crypto::{nonce::Nonce, Aes128Gcm, Aes256Gcm},
         traits::{symmetric::AEAD, Sampling},
-        CsRng, SymmetricKey,
+        CryptoCoreError, CsRng, SymmetricKey,
     };
+    use cosmian_crypto_base::traits::tests::test_ciphertext;
+    use std::collections::HashSet;
 
     fn test_aes_gcm<
         const KEY_LENGTH: usize,
@@ -123,5 +135,12 @@ mod tests {
     #[test]
     fn test_aes256_gcm() {
         test_aes_gcm::<{ Aes256Gcm::KEY_LENGTH }, Aes256Gcm>();
+    }
+
+    #[test]
+    fn test_aesgcm_ciphertext() {
+        let msg = HashSet::<String>::from_iter(["my secret message".to_string()]);
+        test_ciphertext::<Aes256Gcm, _, CryptoCoreError>(&msg);
+        test_ciphertext::<Aes128Gcm, _, CryptoCoreError>(&msg);
     }
 }

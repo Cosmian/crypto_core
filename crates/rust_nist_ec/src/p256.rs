@@ -1,12 +1,14 @@
 mod point;
 mod scalar;
 
-use cosmian_crypto_base::traits::CyclicGroup;
+use cosmian_crypto_base::traits::{CyclicGroup, Name};
 pub use point::P256Point;
 pub use scalar::P256Scalar;
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct P256;
+
+impl Name for P256 {}
 
 impl CyclicGroup for P256 {
     type Element = P256Point;
