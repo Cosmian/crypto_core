@@ -4,10 +4,12 @@ mod scalar;
 pub use point::R25519Point;
 pub use scalar::R25519Scalar;
 
-use cosmian_crypto_base::traits::{providers::R25519GroupProvider, CyclicGroup};
+use cosmian_crypto_base::traits::{providers::R25519GroupProvider, CyclicGroup, Name};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct R25519;
+
+impl Name for R25519 {}
 
 impl CyclicGroup for R25519 {
     type Element = R25519Point;

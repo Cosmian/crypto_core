@@ -1,7 +1,9 @@
+use zeroize::Zeroizing;
+
 use crate::{
     bytes_ser_de::Serializable,
     reexport::{rand_core::CryptoRng, zeroize::ZeroizeOnDrop},
-    traits::{AuthenticationScheme, CyclicGroup, Field, One, Sampling, Seedable},
+    traits::{AuthenticationScheme, CyclicGroup, Field, Name, One, Sampling, Seedable},
     Error, Secret, SymmetricKey,
 };
 use std::ops::{Add, Div, Mul, Neg, Sub};
@@ -138,7 +140,7 @@ where
 }
 
 /// Key-Encapsulation Mechanism.
-pub trait KEM<const KEY_LENGTH: usize> {
+pub trait KEM<const KEY_LENGTH: usize>: Name {
     type Encapsulation: PartialEq + Serializable;
     type EncapsulationKey: PartialEq + Serializable;
     type DecapsulationKey: ZeroizeOnDrop + Serializable;
@@ -192,25 +194,26 @@ where
 }
 
 /// Public-Key Encryption.
-pub trait PKE {
-    type Plaintext;
+pub trait PKE: Name {
     type Ciphertext: PartialEq + Serializable;
     type PublicKey: Serializable;
-    type SecretKey: ZeroizeOnDrop;
+    type SecretKey: ZeroizeOnDrop + Serializable;
     type Error: std::error::Error;
 
     fn keygen(rng: &mut impl CryptoRng) -> Result<(Self::SecretKey, Self::PublicKey), Self::Error>;
 
     fn encrypt(
         pk: &Self::PublicKey,
+        ad: &[u8],
         ptx: &[u8],
         rng: &mut impl CryptoRng,
     ) -> Result<Self::Ciphertext, Self::Error>;
 
     fn decrypt(
         sk: &Self::SecretKey,
+        ad: &[u8],
         ctx: &Self::Ciphertext,
-    ) -> Result<Self::Plaintext, Self::Error>;
+    ) -> Result<Zeroizing<Vec<u8>>, Self::Error>;
 }
 
 pub trait SignatureScheme {

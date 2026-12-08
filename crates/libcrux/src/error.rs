@@ -7,6 +7,7 @@ pub enum Error {
     Base(CryptoBaseError),
     Deserialization(String),
     Sha3(UpdateError),
+    Other(String),
 }
 
 impl Display for Error {
@@ -15,6 +16,7 @@ impl Display for Error {
             Self::Base(e) => write!(f, "{e}"),
             Self::Deserialization(s) => write!(f, "deserialization error: {s}"),
             Self::Sha3(e) => write!(f, "SHA3 error: {e}"),
+            Self::Other(s) => write!(f, "other error: {s}"),
         }
     }
 }
