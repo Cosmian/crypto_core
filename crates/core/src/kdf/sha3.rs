@@ -1,8 +1,11 @@
 use crate::{traits::KDF_InPlace, CryptoCoreError};
+use cosmian_crypto_base::traits::Name;
 pub use tiny_keccak::{Hasher, Shake};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, PartialEq, Eq, Copy, Clone)]
 pub struct Kdf256;
+
+impl Name for Kdf256 {}
 
 impl<const KEY_LENGTH: usize> KDF_InPlace<KEY_LENGTH> for Kdf256 {
     type Error = CryptoCoreError;

@@ -4,13 +4,15 @@ mod scalar;
 pub use point::P256Point;
 pub use scalar::P256Scalar;
 
-use cosmian_crypto_base::traits::CyclicGroup;
+use cosmian_crypto_base::traits::{CyclicGroup, Name};
 use openssl::nid::Nid;
 
 const NID: Nid = Nid::X9_62_PRIME256V1;
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct P256;
+
+impl Name for P256 {}
 
 impl CyclicGroup for P256 {
     type Element = P256Point;

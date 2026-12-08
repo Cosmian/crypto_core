@@ -1,4 +1,4 @@
-use cosmian_crypto_base::traits::{HASH, SHA256, SHA3_256, SHA3_512, SHA512};
+use cosmian_crypto_base::traits::{Name, HASH, SHA256, SHA3_256, SHA3_512, SHA512};
 use libcrux_sha2::Digest;
 use libcrux_traits::digest::{
     arrayref::DigestIncremental, DigestIncrementalBase, InitializeDigestState,
@@ -6,7 +6,10 @@ use libcrux_traits::digest::{
 
 use crate::error::Error;
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Sha256;
+
+impl Name for Sha256 {}
 
 impl HASH<32> for Sha256 {
     type State = libcrux_sha2::Sha256;
@@ -30,7 +33,10 @@ impl HASH<32> for Sha256 {
 
 impl SHA256 for Sha256 {}
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Sha512;
+
+impl Name for Sha512 {}
 
 impl HASH<64> for Sha512 {
     type State = libcrux_sha2::Sha512;
@@ -54,7 +60,10 @@ impl HASH<64> for Sha512 {
 
 impl SHA512 for Sha512 {}
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Sha3_256;
+
+impl Name for Sha3_256 {}
 
 impl HASH<32> for Sha3_256 {
     type State = libcrux_sha3::Sha3_256;
@@ -78,7 +87,10 @@ impl HASH<32> for Sha3_256 {
 
 impl SHA3_256 for Sha3_256 {}
 
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Sha3_512;
+
+impl Name for Sha3_512 {}
 
 impl HASH<64> for Sha3_512 {
     type State = libcrux_sha3::Sha3_512;

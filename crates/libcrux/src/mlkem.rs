@@ -13,7 +13,7 @@ macro_rules! make_mlkem {
                     rand_core::CryptoRng,
                     zeroize::{Zeroize, ZeroizeOnDrop},
                 },
-                traits::{SeedableKEM, KEM},
+                traits::{Name, SeedableKEM, KEM},
                 Secret, SymmetricKey,
             };
             use libcrux_ml_kem::$module;
@@ -145,6 +145,8 @@ macro_rules! make_mlkem {
             #[derive(Debug, Clone, Copy, PartialEq, Eq)]
             pub struct $mlkem;
 
+            impl Name for $mlkem {}
+
             impl KEM<32> for $mlkem {
                 type Encapsulation = $enc;
 
@@ -266,12 +268,48 @@ make_mlkem!(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cosmian_crypto_base::traits::tests::test_kem;
+    use crate::error::Error;
+    use cosmian_crypto_base::traits::{
+        kem_to_pke::{GenericPKE, PkeError},
+        tests::{test_ciphertext, test_kem},
+        AEAD, KEM,
+    };
+    use cosmian_crypto_core::Aes256Gcm;
+    use std::collections::HashSet;
 
     #[test]
     fn test_mlkem() {
         test_kem::<32, mlkem512::MlKem512>();
         test_kem::<32, mlkem768::MlKem768>();
         test_kem::<32, mlkem1024::MlKem1024>();
+    }
+
+    impl<
+            const KEY_LENGTH: usize,
+            const NONCE_LENGTH: usize,
+            const TAG_LENGTH: usize,
+            Kem: KEM<KEY_LENGTH>,
+            Ae: AEAD<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+        > From<PkeError<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, Ae>> for Error
+    {
+        fn from(value: PkeError<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, Ae>) -> Self {
+            Self::Other(value.to_string())
+        }
+    }
+
+    #[test]
+    fn test_mlkem_as_pke_ciphertext() {
+        let msg = HashSet::<String>::from_iter(["my secret message".to_string()]);
+        test_ciphertext::<
+            GenericPKE<
+                { Aes256Gcm::KEY_LENGTH },
+                { Aes256Gcm::NONCE_LENGTH },
+                { Aes256Gcm::TAG_LENGTH },
+                mlkem512::MlKem512,
+                Aes256Gcm,
+            >,
+            _,
+            Error,
+        >(&msg);
     }
 }

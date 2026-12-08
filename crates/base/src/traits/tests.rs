@@ -1,19 +1,20 @@
 //! This module contains generic tests all implementations of the traits
 //! defined in the parent module must pass.
 
-use crate::{
-    bytes_ser_de::test_serialization,
-    traits::{
-        AbelianGroup, CyclicGroup, Field, Group, Monoid, Ring, Sampling, Zero, HASH, KEM, NIKE,
-        PKE, XOF,
-    },
-    CsRng,
-};
-use rand_core::Rng;
 use std::{
     fmt::Debug,
     ops::{Add, Div, Mul, Neg, Sub},
 };
+
+use crate::{
+    bytes_ser_de::{test_serialization, Serializable},
+    traits::{
+        AbelianGroup, Ciphertext, CyclicGroup, EncryptionScheme, Field, Group, Monoid, Ring,
+        Sampling, Zero, HASH, KEM, NIKE, PKE, XOF,
+    },
+    CsRng,
+};
+use rand_core::Rng;
 use zeroize::Zeroizing;
 
 pub fn test_monoid<M: Debug + Sampling + Monoid>() {
@@ -198,15 +199,15 @@ where
     assert_eq!(ss_2, ss_2_);
 }
 
-pub fn test_pke<Scheme: PKE<Plaintext = Zeroizing<Vec<u8>>>>() {
+pub fn test_pke<Scheme: PKE>() {
     let mut rng = CsRng::from_entropy().unwrap();
     let mut ptx = Zeroizing::new(vec![0; 13]);
     rng.fill_bytes(&mut ptx);
 
     let (sk, pk) = Scheme::keygen(&mut rng).unwrap();
 
-    let ctx = Scheme::encrypt(&pk, &ptx, &mut rng).unwrap();
-    let ptx_ = Scheme::decrypt(&sk, &ctx).unwrap();
+    let ctx = Scheme::encrypt(&pk, b"", &ptx, &mut rng).unwrap();
+    let ptx_ = Scheme::decrypt(&sk, b"", &ctx).unwrap();
 
     assert_eq!(&ptx, &ptx_);
 }
@@ -263,4 +264,20 @@ pub fn test_xof<H: XOF>() {
     H::hash(vec![&bytes], &mut buffer_1).unwrap();
     H::hash(vec![&bytes_], &mut buffer_2).unwrap();
     assert_ne!(buffer_1, buffer_2[..13]);
+}
+
+pub fn test_ciphertext<
+    S: Debug + PartialEq + EncryptionScheme,
+    T: Debug + PartialEq + Serializable,
+    Error: std::error::Error + From<S::Error> + From<T::Error>,
+>(
+    t: &T,
+) {
+    let mut rng = CsRng::from_entropy().unwrap();
+    let aad = b"my associated data";
+    let (dk, ek) = S::keygen(&mut rng).unwrap();
+    let ctx = Ciphertext::<S, _>::new::<Error>(&ek, aad, t, &mut rng).unwrap();
+    test_serialization(&ctx).unwrap();
+    let ptx = ctx.decrypt::<Error>(&dk, aad).unwrap();
+    assert_eq!(t, &ptx);
 }

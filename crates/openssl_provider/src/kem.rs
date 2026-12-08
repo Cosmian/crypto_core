@@ -2,7 +2,7 @@ use crate::{kem::error::KemError, FFIMonad};
 use cosmian_crypto_base::{
     bytes_ser_de::Serializable,
     reexport::{rand_core::CryptoRng, zeroize::ZeroizeOnDrop},
-    traits::{CyclicGroup, Field, Sampling, KDF, KEM, NIKE},
+    traits::{CyclicGroup, Field, Name, Sampling, KDF, KEM, NIKE},
     SymmetricKey,
 };
 use std::{
@@ -11,7 +11,7 @@ use std::{
     ops::{Add, Div, Mul, Neg, Sub},
 };
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct MonadicKEM<const KEY_LENGTH: usize, Group: CyclicGroup, Kdf: KDF<KEY_LENGTH>>
 where
     Group::Element: FFIMonad,
@@ -33,12 +33,40 @@ where
     data: PhantomData<(Group, Kdf)>,
 }
 
+impl<const KEY_LENGTH: usize, Group: Debug + CyclicGroup, Kdf: Debug + KDF<KEY_LENGTH>> Name
+    for MonadicKEM<KEY_LENGTH, Group, Kdf>
+where
+    Group::Element: Debug + FFIMonad + Serializable + ZeroizeOnDrop,
+    Group::Multiplicity: Debug
+        + FFIMonad<Error = <Group::Element as FFIMonad>::Error>
+        + Sampling
+        + ZeroizeOnDrop
+        + Serializable,
+    for<'a> &'a Group::Element: Neg<Output = Group::Element>,
+    for<'a, 'b> &'a Group::Element: Add<&'b Group::Element, Output = Group::Element>,
+    for<'a, 'b> &'a Group::Element: Sub<&'b Group::Element, Output = Group::Element>,
+    for<'a, 'b> &'a Group::Element: Mul<Group::Multiplicity, Output = Group::Element>,
+    for<'a, 'b> &'a Group::Element: Mul<&'b Group::Multiplicity, Output = Group::Element>,
+    for<'a> &'a Group::Multiplicity: Neg<Output = Group::Multiplicity>,
+    for<'a, 'b> &'a Group::Multiplicity: Add<&'b Group::Multiplicity, Output = Group::Multiplicity>,
+    for<'a, 'b> &'a Group::Multiplicity: Sub<&'b Group::Multiplicity, Output = Group::Multiplicity>,
+    for<'a, 'b> &'a Group::Multiplicity: Mul<&'b Group::Multiplicity, Output = Group::Multiplicity>,
+    for<'a, 'b> &'a Group::Multiplicity: Div<
+        &'b Group::Multiplicity,
+        Output = Result<Group::Multiplicity, <Group::Multiplicity as Field>::InvError>,
+    >,
+{
+}
+
 impl<const KEY_LENGTH: usize, Group: Debug + CyclicGroup, Kdf: Debug + KDF<KEY_LENGTH>>
     KEM<KEY_LENGTH> for MonadicKEM<KEY_LENGTH, Group, Kdf>
 where
     Group::Element: Debug + FFIMonad + Serializable + ZeroizeOnDrop,
-    Group::Multiplicity:
-        Debug + FFIMonad<Error = <Group::Element as FFIMonad>::Error> + Sampling + ZeroizeOnDrop,
+    Group::Multiplicity: Debug
+        + FFIMonad<Error = <Group::Element as FFIMonad>::Error>
+        + Sampling
+        + ZeroizeOnDrop
+        + Serializable,
     for<'a> &'a Group::Element: Neg<Output = Group::Element>,
     for<'a, 'b> &'a Group::Element: Add<&'b Group::Element, Output = Group::Element>,
     for<'a, 'b> &'a Group::Element: Sub<&'b Group::Element, Output = Group::Element>,
