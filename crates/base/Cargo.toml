@@ -15,13 +15,12 @@ name = "cosmian_crypto_base"
 path = "src/lib.rs"
 
 [features]
-default = ["macro"]
-macro = ["gensym"]
+default = []
 test-utils = ["criterion"]
 
 [dependencies]
 criterion = { workspace = true, optional = true }
-gensym = { workspace = true, optional = true }
+gensym = { workspace = true }
 getrandom = { workspace = true, features = ["sys_rng"] }
 leb128 = { workspace = true }
 rand_chacha = { workspace = true }

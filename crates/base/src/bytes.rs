@@ -25,6 +25,12 @@ macro_rules! _define_byte_type {
             #[derive(Clone, Debug)]
             pub struct Error(String);
 
+            impl<const LENGTH: usize> Default for $name<LENGTH> {
+                fn default() -> Self {
+                    Self([0; LENGTH])
+                }
+            }
+
             impl std::fmt::Display for Error {
                 fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                     write!(f, "{}", self.0)

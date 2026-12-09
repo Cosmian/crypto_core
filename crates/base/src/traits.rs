@@ -199,11 +199,15 @@ where
 }
 
 /// A trait encompassing both signature and MAC schemes.
-pub trait AuthenticationScheme: Sized {
+pub trait AuthenticationScheme: Sized + Name {
     type ProvingKey;
     type VerifyingKey;
     type Proof: Serializable;
-    type Error;
+    type Error: std::error::Error;
+
+    fn keygen(
+        rng: &mut impl CryptoRng,
+    ) -> Result<(Self::ProvingKey, Self::VerifyingKey), Self::Error>;
 
     fn prove(
         sk: &Self::ProvingKey,
@@ -214,6 +218,7 @@ pub trait AuthenticationScheme: Sized {
     fn verify(vk: &Self::VerifyingKey, msg: &[u8], seal: &Self::Proof) -> Result<(), Self::Error>;
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Seal<S: AuthenticationScheme, T: Serializable> {
     v: Zeroizing<Vec<u8>>,
     p: S::Proof,

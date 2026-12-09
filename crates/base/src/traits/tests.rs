@@ -6,8 +6,8 @@ use crate::{
     traits::{
         asymmetric::{KEM, NIKE, PKE},
         symmetric::{HASH, XOF},
-        AbelianGroup, Ciphertext, CyclicGroup, EncryptionScheme, Field, Group, Monoid, Ring,
-        Sampling, Zero,
+        AbelianGroup, AuthenticationScheme, Ciphertext, CyclicGroup, EncryptionScheme, Field,
+        Group, Monoid, Ring, Sampling, Seal, Zero,
     },
     CsRng,
 };
@@ -268,7 +268,7 @@ pub fn test_xof<H: XOF>() {
 }
 
 pub fn test_ciphertext<
-    S: Debug + PartialEq + EncryptionScheme,
+    S: EncryptionScheme,
     T: Debug + PartialEq + Serializable,
     Error: std::error::Error + From<S::Error> + From<T::Error>,
 >(
@@ -283,4 +283,21 @@ pub fn test_ciphertext<
     test_serialization(&ctx).unwrap();
     let ptx = ctx.decrypt::<Error>(&dk, aad).unwrap();
     assert_eq!(t, &ptx);
+}
+
+pub fn test_seal<
+    S: AuthenticationScheme,
+    T: Debug + PartialEq + Serializable,
+    Error: std::error::Error + From<S::Error> + From<T::Error>,
+>(
+    t: &T,
+) where
+    S::Proof: Debug + PartialEq,
+{
+    let mut rng = CsRng::from_entropy().unwrap();
+    let (sk, vk) = S::keygen(&mut rng).unwrap();
+    let seal = Seal::<S, _>::new::<Error>(&sk, t, &mut rng).unwrap();
+    test_serialization(&seal).unwrap();
+    let ptx = seal.open::<Error>(&vk).unwrap();
+    assert_eq!(t, ptx.data());
 }

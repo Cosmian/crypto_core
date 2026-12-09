@@ -138,7 +138,7 @@ mod tests {
     }
 
     #[test]
-    fn test_aesgcm_ciphertext() {
+    fn test_aes_gcm_ciphertext() {
         let msg = HashSet::<String>::from_iter(["my secret message".to_string()]);
         test_ciphertext::<Aes256Gcm, _, CryptoCoreError>(&msg);
         test_ciphertext::<Aes128Gcm, _, CryptoCoreError>(&msg);
