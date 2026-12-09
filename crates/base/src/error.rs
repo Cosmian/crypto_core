@@ -4,6 +4,7 @@ use std::io;
 /// Error type for this crate.
 #[derive(Debug)]
 pub enum Error {
+    Hash(String),
     System(String),
     InvalidInput(String),
     DecryptionError,
@@ -33,6 +34,7 @@ pub enum Error {
 impl Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Hash(e) => write!(f, "hash error: {e}"),
             Self::System(e) => write!(f, "system error: {e}"),
             Self::InvalidInput(e) => write!(f, "invalid input: {e}"),
             Self::InversionError(e) => write!(f, "inversion error: {e}"),

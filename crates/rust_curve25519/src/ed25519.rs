@@ -4,7 +4,7 @@ use cosmian_crypto_base::{
         rand_core::CryptoRng,
         zeroize::{Zeroize, ZeroizeOnDrop},
     },
-    traits::SignatureScheme,
+    traits::{Name, SignatureScheme},
     Error,
 };
 use ed25519_dalek::Signer;
@@ -74,7 +74,10 @@ impl Serializable for Signature {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ed25519;
+
+impl Name for Ed25519 {}
 
 impl SignatureScheme for Ed25519 {
     type Signature = Signature;

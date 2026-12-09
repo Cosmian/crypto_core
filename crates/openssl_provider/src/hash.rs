@@ -1,5 +1,6 @@
 use crate::error::Error;
 use cosmian_crypto_base::{
+    impl_authentication_scheme_for_hash,
     reexport::zeroize::Zeroize,
     traits::{Name, HASH, XOF},
 };
@@ -59,6 +60,8 @@ impl HASH<32> for Sha3_256 {
     }
 }
 
+impl_authentication_scheme_for_hash!(Sha3_256);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Shake256;
 
@@ -85,12 +88,21 @@ impl XOF for Shake256 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cosmian_crypto_base::traits::tests::{test_hash, test_xof};
+    use cosmian_crypto_base::{
+        traits::tests::{test_hash, test_seal, test_xof},
+        Error,
+    };
 
     #[test]
     fn test_hash_algorithms() {
         test_hash::<{ Sha256::LENGTH }, Sha256>();
         test_hash::<{ Sha3_256::LENGTH }, Sha3_256>();
         test_xof::<Shake256>();
+    }
+
+    #[test]
+    fn test_sha3_seal() {
+        let msg = "my secret message".to_string();
+        test_seal::<Sha3_256, String, Error>(&msg);
     }
 }

@@ -219,7 +219,7 @@ pub trait PKE: Name {
     ) -> Result<Zeroizing<Vec<u8>>, Self::Error>;
 }
 
-pub trait SignatureScheme {
+pub trait SignatureScheme: Name {
     type Signature: PartialEq + Serializable;
     type VerifyingKey: PartialEq + Serializable;
     type SigningKey: ZeroizeOnDrop;
@@ -247,6 +247,12 @@ impl<T: SignatureScheme> AuthenticationScheme for T {
     type VerifyingKey = T::VerifyingKey;
     type Proof = T::Signature;
     type Error = T::Error;
+
+    fn keygen(
+        rng: &mut impl CryptoRng,
+    ) -> Result<(Self::ProvingKey, Self::VerifyingKey), Self::Error> {
+        <Self as SignatureScheme>::keygen(rng)
+    }
 
     fn prove(
         sk: &Self::ProvingKey,
