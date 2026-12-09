@@ -1,10 +1,12 @@
-use cosmian_crypto_base::traits::{Name, HASH, SHA256, SHA3_256, SHA3_512, SHA512};
+use crate::error::Error;
+use cosmian_crypto_base::{
+    impl_authentication_scheme_for_hash,
+    traits::{Name, HASH, SHA256, SHA3_256, SHA3_512, SHA512},
+};
 use libcrux_sha2::Digest;
 use libcrux_traits::digest::{
     arrayref::DigestIncremental, DigestIncrementalBase, InitializeDigestState,
 };
-
-use crate::error::Error;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Sha256;
@@ -87,6 +89,8 @@ impl HASH<32> for Sha3_256 {
 
 impl SHA3_256 for Sha3_256 {}
 
+impl_authentication_scheme_for_hash!(Sha3_256);
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Sha3_512;
 
@@ -114,13 +118,25 @@ impl HASH<64> for Sha3_512 {
 
 impl SHA3_512 for Sha3_512 {}
 
+impl_authentication_scheme_for_hash!(Sha3_512);
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cosmian_crypto_base::traits::test_sha256;
+    use cosmian_crypto_base::{
+        traits::{test_sha256, tests::test_seal},
+        Error,
+    };
 
     #[test]
     fn test_libcrux_sha256() {
         test_sha256::<Sha256>();
+    }
+
+    #[test]
+    fn test_sha3_seal() {
+        let msg = "my secret message".to_string();
+        test_seal::<Sha3_256, String, Error>(&msg);
+        test_seal::<Sha3_512, String, Error>(&msg);
     }
 }

@@ -10,7 +10,6 @@ pub mod bytes_ser_de;
 #[macro_use]
 pub mod traits;
 
-#[cfg(feature = "macro")]
 #[macro_use]
 pub mod bytes;
 

@@ -1,4 +1,4 @@
-use crate::{reexport::zeroize::Zeroizing, traits::Name, Error, SymmetricKey};
+use crate::{define_byte_type, reexport::zeroize::Zeroizing, traits::Name, Error, SymmetricKey};
 
 /// Authenticated Encryption scheme.
 ///
@@ -393,6 +393,62 @@ pub trait SHA3_512: HASH<64> {}
 
 pub trait Shake128: XOF {}
 pub trait Shake256: XOF {}
+
+define_byte_type!(Mac);
+
+/// Manual implementations are needed since a generic one would conflict with
+/// the generic implementation for signature schemes... this macro makes it a
+/// bit easier.
+#[macro_export]
+macro_rules! impl_authentication_scheme_for_hash {
+    ($H: ident) => {
+        impl cosmian_crypto_base::traits::AuthenticationScheme for $H {
+            type ProvingKey = cosmian_crypto_base::SymmetricKey<{ $H::LENGTH }>;
+
+            type VerifyingKey = cosmian_crypto_base::SymmetricKey<{ $H::LENGTH }>;
+
+            type Proof = cosmian_crypto_base::traits::Mac<{ $H::LENGTH }>;
+
+            type Error = cosmian_crypto_base::Error;
+
+            fn keygen(
+                rng: &mut impl cosmian_crypto_base::reexport::rand_core::CryptoRng,
+            ) -> Result<(Self::ProvingKey, Self::VerifyingKey), Self::Error> {
+                let pk = Self::ProvingKey::new(rng);
+                let vk = pk.clone();
+                Ok((pk, vk))
+            }
+
+            fn prove(
+                sk: &Self::ProvingKey,
+                msg: &[u8],
+                _rng: &mut impl cosmian_crypto_base::reexport::rand_core::CryptoRng,
+            ) -> Result<Self::Proof, Self::Error> {
+                let mut mac = Self::Proof::default();
+                $H::hash(vec![&**sk, msg], &mut mac)
+                    .map_err(|e| Self::Error::Hash(e.to_string()))?;
+                Ok(mac)
+            }
+
+            fn verify(
+                vk: &Self::VerifyingKey,
+                msg: &[u8],
+                seal: &Self::Proof,
+            ) -> Result<(), Self::Error> {
+                let mut mac = Self::Proof::default();
+                $H::hash(vec![&**vk, msg], &mut mac)
+                    .map_err(|e| Self::Error::Hash(e.to_string()))?;
+                if seal == &mac {
+                    Ok(())
+                } else {
+                    Err(Self::Error::InvalidInput(
+                        "authentication failure".to_string(),
+                    ))
+                }
+            }
+        }
+    };
+}
 
 #[cfg(feature = "test-utils")]
 pub fn test_sha256<Sha256: SHA256>() {
