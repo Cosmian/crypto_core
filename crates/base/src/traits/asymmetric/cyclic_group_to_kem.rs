@@ -1,7 +1,9 @@
 use crate::{
     bytes_ser_de::Serializable,
     reexport::{rand_core::CryptoRng, zeroize::ZeroizeOnDrop},
-    traits::{cyclic_group_to_kem::error::KemError, CyclicGroup, Field, Sampling, KDF, KEM, NIKE},
+    traits::{
+        cyclic_group_to_kem::error::KemError, CyclicGroup, Field, Name, Sampling, KDF, KEM, NIKE,
+    },
     SymmetricKey,
 };
 use std::{
@@ -15,7 +17,7 @@ use std::{
 /// Note that a KEM cannot be implemented from the NIKE directly as the NIKE
 /// shared secret is not specified. This allows for implementations to return
 /// the same type as a public key (as it is done for cyclic groups), or a key.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct GenericKem<const KEY_LENGTH: usize, Group: CyclicGroup, Kdf: KDF<KEY_LENGTH>>
 where
     for<'a> &'a Group::Element: Neg<Output = Group::Element>,
@@ -35,11 +37,32 @@ where
     data: PhantomData<(Group, Kdf)>,
 }
 
-impl<const KEY_LENGTH: usize, Group: Debug + CyclicGroup, Kdf: Debug + KDF<KEY_LENGTH>>
-    KEM<KEY_LENGTH> for GenericKem<KEY_LENGTH, Group, Kdf>
+impl<const KEY_LENGTH: usize, Group: CyclicGroup, Kdf: KDF<KEY_LENGTH>> Name
+    for GenericKem<KEY_LENGTH, Group, Kdf>
 where
     Group::Element: Debug + Serializable + ZeroizeOnDrop,
-    Group::Multiplicity: Sampling + ZeroizeOnDrop,
+    Group::Multiplicity: Sampling + ZeroizeOnDrop + Serializable,
+    for<'a> &'a Group::Element: Neg<Output = Group::Element>,
+    for<'a, 'b> &'a Group::Element: Add<&'b Group::Element, Output = Group::Element>,
+    for<'a, 'b> &'a Group::Element: Sub<&'b Group::Element, Output = Group::Element>,
+    for<'a, 'b> &'a Group::Element: Mul<Group::Multiplicity, Output = Group::Element>,
+    for<'a, 'b> &'a Group::Element: Mul<&'b Group::Multiplicity, Output = Group::Element>,
+    for<'a> &'a Group::Multiplicity: Neg<Output = Group::Multiplicity>,
+    for<'a, 'b> &'a Group::Multiplicity: Add<&'b Group::Multiplicity, Output = Group::Multiplicity>,
+    for<'a, 'b> &'a Group::Multiplicity: Sub<&'b Group::Multiplicity, Output = Group::Multiplicity>,
+    for<'a, 'b> &'a Group::Multiplicity: Mul<&'b Group::Multiplicity, Output = Group::Multiplicity>,
+    for<'a, 'b> &'a Group::Multiplicity: Div<
+        &'b Group::Multiplicity,
+        Output = Result<Group::Multiplicity, <Group::Multiplicity as Field>::InvError>,
+    >,
+{
+}
+
+impl<const KEY_LENGTH: usize, Group: CyclicGroup, Kdf: KDF<KEY_LENGTH>> KEM<KEY_LENGTH>
+    for GenericKem<KEY_LENGTH, Group, Kdf>
+where
+    Group::Element: Debug + Serializable + ZeroizeOnDrop,
+    Group::Multiplicity: Sampling + ZeroizeOnDrop + Serializable,
     for<'a> &'a Group::Element: Neg<Output = Group::Element>,
     for<'a, 'b> &'a Group::Element: Add<&'b Group::Element, Output = Group::Element>,
     for<'a, 'b> &'a Group::Element: Sub<&'b Group::Element, Output = Group::Element>,

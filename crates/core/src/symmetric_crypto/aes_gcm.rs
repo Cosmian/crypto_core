@@ -1,10 +1,15 @@
 use crate::{traits::AEAD_InPlace, CryptoCoreError, SymmetricKey};
 use aead::{inout::InOutBuf, AeadInOut, Key, KeyInit, Nonce, Tag};
 use aes_gcm::{Aes128Gcm as Aes128GcmLib, Aes256Gcm as Aes256GcmLib};
-use cosmian_crypto_base::traits::providers::Aes256GcmProvider;
+use cosmian_crypto_base::{
+    reexport::rand_core::CryptoRng,
+    traits::{providers::Aes256GcmProvider, EncryptionScheme, Name, AEAD},
+};
 
-#[derive(Debug)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Aes256Gcm;
+
+impl Name for Aes256Gcm {}
 
 impl Aes256Gcm {
     pub const KEY_LENGTH: usize = 32;
@@ -49,8 +54,10 @@ impl AEAD_InPlace<{ Self::KEY_LENGTH }, { Self::NONCE_LENGTH }, { Self::TAG_LENG
 
 impl Aes256GcmProvider for Aes256Gcm {}
 
-#[derive(Debug)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Aes128Gcm;
+
+impl Name for Aes128Gcm {}
 
 impl Aes128Gcm {
     pub const KEY_LENGTH: usize = 16;
@@ -93,13 +100,99 @@ impl AEAD_InPlace<{ Self::KEY_LENGTH }, { Self::NONCE_LENGTH }, { Self::TAG_LENG
     }
 }
 
+impl EncryptionScheme for Aes256Gcm {
+    type Ek = SymmetricKey<{ Aes256Gcm::KEY_LENGTH }>;
+
+    type Dk = SymmetricKey<{ Aes256Gcm::KEY_LENGTH }>;
+
+    type Ciphertext = Vec<u8>;
+
+    type Error = CryptoCoreError;
+
+    fn keygen(rng: &mut impl CryptoRng) -> Result<(Self::Dk, Self::Ek), Self::Error> {
+        let dk = SymmetricKey::new(rng);
+        let ek = dk.clone();
+        Ok((dk, ek))
+    }
+
+    fn encrypt(
+        ek: &Self::Ek,
+        ad: &[u8],
+        ptx: &[u8],
+        rng: &mut impl CryptoRng,
+    ) -> Result<Self::Ciphertext, Self::Error> {
+        let nonce = {
+            let mut bytes = [0; { Self::NONCE_LENGTH }];
+            rng.fill_bytes(&mut bytes);
+            bytes
+        };
+        <Self as AEAD<{ Self::KEY_LENGTH }, { Self::NONCE_LENGTH }, { Self::TAG_LENGTH }>>::encrypt(
+            ek, ptx, &nonce, ad,
+        )
+    }
+
+    fn decrypt(
+        dk: &Self::Dk,
+        ad: &[u8],
+        ctx: &Self::Ciphertext,
+    ) -> Result<cosmian_crypto_base::reexport::zeroize::Zeroizing<Vec<u8>>, Self::Error> {
+        <Self as AEAD<{ Self::KEY_LENGTH }, { Self::NONCE_LENGTH }, { Self::TAG_LENGTH }>>::decrypt(
+            dk, ctx, ad,
+        )
+    }
+}
+
+impl EncryptionScheme for Aes128Gcm {
+    type Ek = SymmetricKey<{ Aes128Gcm::KEY_LENGTH }>;
+
+    type Dk = SymmetricKey<{ Aes128Gcm::KEY_LENGTH }>;
+
+    type Ciphertext = Vec<u8>;
+
+    type Error = CryptoCoreError;
+
+    fn keygen(rng: &mut impl CryptoRng) -> Result<(Self::Dk, Self::Ek), Self::Error> {
+        let dk = SymmetricKey::new(rng);
+        let ek = dk.clone();
+        Ok((dk, ek))
+    }
+
+    fn encrypt(
+        ek: &Self::Ek,
+        ad: &[u8],
+        ptx: &[u8],
+        rng: &mut impl CryptoRng,
+    ) -> Result<Self::Ciphertext, Self::Error> {
+        let nonce = {
+            let mut bytes = [0; { Self::NONCE_LENGTH }];
+            rng.fill_bytes(&mut bytes);
+            bytes
+        };
+        <Self as AEAD<{ Self::KEY_LENGTH }, { Self::NONCE_LENGTH }, { Self::TAG_LENGTH }>>::encrypt(
+            ek, ptx, &nonce, ad,
+        )
+    }
+
+    fn decrypt(
+        dk: &Self::Dk,
+        ad: &[u8],
+        ctx: &Self::Ciphertext,
+    ) -> Result<cosmian_crypto_base::reexport::zeroize::Zeroizing<Vec<u8>>, Self::Error> {
+        <Self as AEAD<{ Self::KEY_LENGTH }, { Self::NONCE_LENGTH }, { Self::TAG_LENGTH }>>::decrypt(
+            dk, ctx, ad,
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::{
         symmetric_crypto::{nonce::Nonce, Aes128Gcm, Aes256Gcm},
         traits::{Sampling, AEAD},
-        CsRng, SymmetricKey,
+        CryptoCoreError, CsRng, SymmetricKey,
     };
+    use cosmian_crypto_base::traits::tests::test_ciphertext;
+    use std::collections::HashSet;
 
     fn test_aes_gcm<
         const KEY_LENGTH: usize,
@@ -123,5 +216,12 @@ mod tests {
     #[test]
     fn test_aes256_gcm() {
         test_aes_gcm::<{ Aes256Gcm::KEY_LENGTH }, Aes256Gcm>();
+    }
+
+    #[test]
+    fn test_aesgcm_ciphertext() {
+        let msg = HashSet::<String>::from_iter(["my secret message".to_string()]);
+        test_ciphertext::<Aes256Gcm, _, CryptoCoreError>(&msg);
+        test_ciphertext::<Aes128Gcm, _, CryptoCoreError>(&msg);
     }
 }

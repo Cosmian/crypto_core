@@ -4,10 +4,11 @@ use crate::{
     Secret,
 };
 use std::{
+    fmt::Debug,
     marker::PhantomData,
     ops::{Add, AddAssign, Deref, Div, Mul, MulAssign, Neg, Sub, SubAssign},
 };
-use zeroize::{ZeroizeOnDrop, Zeroizing};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 mod asymmetric;
 mod symmetric;
@@ -18,6 +19,8 @@ pub use symmetric::*;
 pub mod macros;
 pub mod providers;
 pub mod tests;
+
+pub trait Name: Copy + Clone + Debug + PartialEq + Eq {}
 
 /// Fixed-size cryptographic bytes.
 pub trait FixedSizeCBytes<const LENGTH: usize>: Sized {
@@ -172,7 +175,7 @@ where
 ///
 /// By associativity of the group operation, a generated group is also an
 /// Abelian group.
-pub trait CyclicGroup
+pub trait CyclicGroup: Name
 where
     for<'a> &'a Self::Element: Neg<Output = Self::Element>,
     for<'a, 'b> &'a Self::Element: Add<&'b Self::Element, Output = Self::Element>,
@@ -301,6 +304,115 @@ impl<S: AuthenticationScheme, T: Serializable> Serializable for Seal<S, T> {
             v: de.read()?,
             // Explicit type needed for error-type inference.
             p: de.read::<S::Proof>()?,
+            t: PhantomData,
+        })
+    }
+}
+
+/// This trait aims to cover both asymmetric and symmetric encryption schemes.
+/// It uses associated data since it is a strict generalization from regular
+/// encryption schemes.
+pub trait EncryptionScheme: Name {
+    type Ek: Serializable;
+    type Dk: Serializable;
+    type Ciphertext: Debug + PartialEq + Serializable;
+    type Error: std::error::Error;
+
+    fn keygen(rng: &mut impl CryptoRng) -> Result<(Self::Dk, Self::Ek), Self::Error>;
+
+    fn encrypt(
+        pk: &Self::Ek,
+        ad: &[u8],
+        ptx: &[u8],
+        rng: &mut impl CryptoRng,
+    ) -> Result<Self::Ciphertext, Self::Error>;
+
+    fn decrypt(
+        sk: &Self::Dk,
+        ad: &[u8],
+        ctx: &Self::Ciphertext,
+    ) -> Result<Zeroizing<Vec<u8>>, Self::Error>;
+}
+
+impl<S: PKE> EncryptionScheme for S {
+    type Ek = S::PublicKey;
+
+    type Dk = S::SecretKey;
+
+    type Ciphertext = S::Ciphertext;
+
+    type Error = S::Error;
+
+    fn keygen(rng: &mut impl CryptoRng) -> Result<(Self::Dk, Self::Ek), Self::Error> {
+        S::keygen(rng)
+    }
+
+    fn encrypt(
+        pk: &Self::Ek,
+        ad: &[u8],
+        ptx: &[u8],
+        rng: &mut impl CryptoRng,
+    ) -> Result<Self::Ciphertext, Self::Error> {
+        S::encrypt(pk, ad, ptx, rng)
+    }
+
+    fn decrypt(
+        sk: &Self::Dk,
+        ad: &[u8],
+        ctx: &Self::Ciphertext,
+    ) -> Result<Zeroizing<Vec<u8>>, Self::Error> {
+        S::decrypt(sk, ad, ctx)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, Hash)]
+pub struct Ciphertext<S: EncryptionScheme, T: Serializable> {
+    bytes: S::Ciphertext,
+    t: PhantomData<(S, T)>,
+}
+
+impl<S: EncryptionScheme, T: Serializable> Ciphertext<S, T> {
+    pub fn new<Error: From<S::Error> + From<T::Error>>(
+        ek: &S::Ek,
+        ad: &[u8],
+        ptx: &T,
+        rng: &mut impl CryptoRng,
+    ) -> Result<Self, Error> {
+        let mut ptx = ptx.serialize()?;
+        let ctx = S::encrypt(ek, ad, &ptx, rng).map_err(Error::from);
+        ptx.zeroize();
+        ctx.map(|bytes| Self {
+            bytes,
+            t: PhantomData,
+        })
+    }
+
+    pub fn decrypt<Error: From<S::Error> + From<T::Error>>(
+        &self,
+        dk: &S::Dk,
+        ad: &[u8],
+    ) -> Result<T, Error> {
+        let mut ptx = S::decrypt(dk, ad, &self.bytes)?;
+        let t = T::deserialize(&ptx).map_err(Error::from);
+        ptx.zeroize();
+        t
+    }
+}
+
+impl<S: EncryptionScheme, T: Serializable> Serializable for Ciphertext<S, T> {
+    type Error = <S::Ciphertext as Serializable>::Error;
+
+    fn length(&self) -> usize {
+        self.bytes.length()
+    }
+
+    fn write(&self, ser: &mut Serializer) -> Result<usize, Self::Error> {
+        self.bytes.write(ser)
+    }
+
+    fn read(de: &mut Deserializer) -> Result<Self, Self::Error> {
+        de.read().map(|bytes| Self {
+            bytes,
             t: PhantomData,
         })
     }

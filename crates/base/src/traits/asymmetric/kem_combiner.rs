@@ -1,6 +1,6 @@
 use crate::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
-    traits::{KDF, KEM},
+    traits::{Name, KDF, KEM},
     Error, SymmetricKey,
 };
 use error::KemError;
@@ -48,7 +48,7 @@ impl<T1: Serializable, T2: Serializable> Serializable for Pair<T1, T2> {
 
 /// A KEM combining two other KEM schemes and providing best-of-both CCA
 /// security.
-#[derive(Debug, Clone, Copy)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct KemCombiner<
     const KEY_LENGTH: usize,
     const KEY_LENGTH_1: usize,
@@ -57,6 +57,17 @@ pub struct KemCombiner<
     Kem2: KEM<KEY_LENGTH_2>,
     Kdf: KDF<KEY_LENGTH>,
 >(PhantomData<(Kem1, Kem2, Kdf)>);
+
+impl<
+        const KEY_LENGTH: usize,
+        const KEY_LENGTH_1: usize,
+        const KEY_LENGTH_2: usize,
+        Kem1: KEM<KEY_LENGTH_1>,
+        Kem2: KEM<KEY_LENGTH_2>,
+        Kdf: KDF<KEY_LENGTH>,
+    > Name for KemCombiner<KEY_LENGTH, KEY_LENGTH_1, KEY_LENGTH_2, Kem1, Kem2, Kdf>
+{
+}
 
 // Derive a KEM implementation of the KEM combiner with best-of-both CCA
 // security.

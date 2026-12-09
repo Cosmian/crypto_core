@@ -1,6 +1,6 @@
 use crate::{
     reexport::zeroize::Zeroizing,
-    traits::{AE_InPlace, AE, XOF},
+    traits::{AEAD_InPlace, AEAD, XOF},
 };
 
 use super::*;
@@ -13,25 +13,34 @@ pub use error::{PkeError, SealBoxError};
 
 /// Generic implementation of a PKE from a KEM and an AE sharing the same key
 /// length.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GenericPKE<
     const KEY_LENGTH: usize,
     const NONCE_LENGTH: usize,
     const TAG_LENGTH: usize,
     Kem: KEM<KEY_LENGTH>,
-    E: AE<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+    E: AEAD<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
 >(PhantomData<(Kem, E)>);
 
 impl<
         const KEY_LENGTH: usize,
         const NONCE_LENGTH: usize,
         const TAG_LENGTH: usize,
-        Kem: Debug + KEM<KEY_LENGTH>,
-        E: Debug + AE<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+        Kem: KEM<KEY_LENGTH>,
+        E: AEAD<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+    > Name for GenericPKE<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, E>
+{
+}
+
+impl<
+        const KEY_LENGTH: usize,
+        const NONCE_LENGTH: usize,
+        const TAG_LENGTH: usize,
+        Kem: KEM<KEY_LENGTH>,
+        E: AEAD<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
     > PKE for GenericPKE<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, E>
 {
-    type Plaintext = E::Plaintext;
-    type Ciphertext = (Kem::Encapsulation, E::Ciphertext);
+    type Ciphertext = (Kem::Encapsulation, Vec<u8>);
     type PublicKey = Kem::EncapsulationKey;
     type SecretKey = Kem::DecapsulationKey;
     type Error = PkeError<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, E>;
@@ -42,22 +51,24 @@ impl<
 
     fn encrypt(
         pk: &Self::PublicKey,
+        ad: &[u8],
         ptx: &[u8],
         rng: &mut impl CryptoRng,
     ) -> Result<Self::Ciphertext, Self::Error> {
         let (key, enc) = Kem::enc(pk, rng).map_err(Self::Error::Kem)?;
         let mut nonce = [0; NONCE_LENGTH];
         rng.fill_bytes(&mut nonce);
-        let ctx = E::encrypt(&key, ptx, &nonce).map_err(Self::Error::Ae)?;
+        let ctx = E::encrypt(&key, ptx, &nonce, ad).map_err(Self::Error::Ae)?;
         Ok((enc, ctx))
     }
 
     fn decrypt(
         sk: &Self::SecretKey,
+        ad: &[u8],
         ctx: &Self::Ciphertext,
-    ) -> Result<Self::Plaintext, Self::Error> {
+    ) -> Result<Zeroizing<Vec<u8>>, Self::Error> {
         let key = Kem::dec(sk, &ctx.0).map_err(Self::Error::Kem)?;
-        let ptx = E::decrypt(&key, ctx.1.as_ref()).map_err(Self::Error::Ae)?;
+        let ptx = E::decrypt(&key, ctx.1.as_ref(), ad).map_err(Self::Error::Ae)?;
         Ok(ptx)
     }
 }
@@ -67,14 +78,14 @@ impl<
 ///
 /// A seal-box is a kind of PKE that derives the nonce used in the AE using a
 /// XOF, the receiver's public key and the session-key encapsulation.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SealBox<
     const KEY_LENGTH: usize,
     const NONCE_LENGTH: usize,
     const TAG_LENGTH: usize,
     Kem: KEM<KEY_LENGTH>,
     H: XOF,
-    E: AE_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+    E: AEAD_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
 >(PhantomData<(Kem, H, E)>);
 
 impl<
@@ -83,7 +94,18 @@ impl<
         const TAG_LENGTH: usize,
         Kem: KEM<KEY_LENGTH>,
         H: XOF,
-        E: AE_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+        E: AEAD_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+    > Name for SealBox<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, H, E>
+{
+}
+
+impl<
+        const KEY_LENGTH: usize,
+        const NONCE_LENGTH: usize,
+        const TAG_LENGTH: usize,
+        Kem: KEM<KEY_LENGTH>,
+        H: XOF,
+        E: AEAD_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
     > SealBox<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, H, E>
 {
     fn get_nonce(
@@ -109,14 +131,13 @@ impl<
         const NONCE_LENGTH: usize,
         const TAG_LENGTH: usize,
         Kem: Debug + KEM<KEY_LENGTH>,
-        H: Debug + XOF,
-        E: Debug + AE_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+        H: XOF,
+        E: AEAD_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
     > PKE for SealBox<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, H, E>
 where
     Kem::Encapsulation: Debug,
     Kem::EncapsulationKey: Debug + for<'a> From<&'a Kem::DecapsulationKey>,
 {
-    type Plaintext = Zeroizing<Vec<u8>>;
     // CIPHERTEXT = ENCAPSULATION + TAG || ENCRYPTED PLAINTEXT
     type Ciphertext = (Kem::Encapsulation, Vec<u8>);
     type PublicKey = Kem::EncapsulationKey;
@@ -129,6 +150,7 @@ where
 
     fn encrypt(
         pk: &Self::PublicKey,
+        ad: &[u8],
         ptx: &[u8],
         rng: &mut impl CryptoRng,
     ) -> Result<Self::Ciphertext, Self::Error> {
@@ -136,16 +158,17 @@ where
         let nonce = Self::get_nonce(pk, &enc)?;
         let mut ctx = vec![0; TAG_LENGTH + ptx.len()];
         ctx[TAG_LENGTH..].copy_from_slice(ptx);
-        let tag =
-            E::encrypt_in_place(&key, &mut ctx[TAG_LENGTH..], &nonce).map_err(Self::Error::Ae)?;
+        let tag = E::encrypt_in_place(&key, &mut ctx[TAG_LENGTH..], &nonce, ad)
+            .map_err(Self::Error::Ae)?;
         ctx[..TAG_LENGTH].copy_from_slice(&tag);
         Ok((enc, ctx))
     }
 
     fn decrypt(
         sk: &Self::SecretKey,
+        ad: &[u8],
         ctx: &Self::Ciphertext,
-    ) -> Result<Self::Plaintext, Self::Error> {
+    ) -> Result<Zeroizing<Vec<u8>>, Self::Error> {
         if ctx.1.len() < TAG_LENGTH {
             return Err(Self::Error::AeCtxLength(ctx.1.len()));
         }
@@ -158,6 +181,7 @@ where
             &mut ptx,
             &nonce,
             &<[u8; TAG_LENGTH]>::try_from(&ctx.1[..TAG_LENGTH]).unwrap(),
+            ad,
         )
         .map_err(Self::Error::Ae)?;
         Ok(ptx)
@@ -173,7 +197,7 @@ mod error {
         const NONCE_LENGTH: usize,
         const TAG_LENGTH: usize,
         Kem: KEM<KEY_LENGTH>,
-        Ae: AE_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+        Ae: AEAD<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
     > {
         Kem(Kem::Error),
         Ae(Ae::Error),
@@ -185,7 +209,7 @@ mod error {
             const NONCE_LENGTH: usize,
             const TAG_LENGTH: usize,
             Kem: KEM<KEY_LENGTH>,
-            E: AE_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+            E: AEAD<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
         > Display for PkeError<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, E>
     {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -205,7 +229,7 @@ mod error {
             const NONCE_LENGTH: usize,
             const TAG_LENGTH: usize,
             Kem: Debug + KEM<KEY_LENGTH>,
-            E: Debug + AE_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+            E: Debug + AEAD<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
         > std::error::Error for PkeError<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, E>
     {
     }
@@ -217,7 +241,7 @@ mod error {
         const TAG_LENGTH: usize,
         Kem: KEM<KEY_LENGTH>,
         H: XOF,
-        Ae: AE_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+        Ae: AEAD_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
     > {
         Kem(Kem::Error),
         KemEncSerialization(<Kem::Encapsulation as Serializable>::Error),
@@ -233,7 +257,7 @@ mod error {
             const TAG_LENGTH: usize,
             Kem: KEM<KEY_LENGTH>,
             H: XOF,
-            E: AE_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+            E: AEAD_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
         > Display for SealBoxError<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, H, E>
     {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -261,7 +285,7 @@ mod error {
             const TAG_LENGTH: usize,
             Kem: Debug + KEM<KEY_LENGTH>,
             H: Debug + XOF,
-            E: Debug + AE_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
+            E: Debug + AEAD_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
         > std::error::Error for SealBoxError<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, H, E>
     where
         Kem::Encapsulation: Debug,

@@ -1,10 +1,12 @@
-use crate::{bytes_ser_de::Serializable, reexport::zeroize::Zeroizing, Error, SymmetricKey};
+use crate::{reexport::zeroize::Zeroizing, traits::Name, Error, SymmetricKey};
 
 /// Authenticated Encryption scheme.
 ///
 /// Implementations of this trait shall guarantee the absence of allocation.
 #[allow(non_camel_case_types)]
-pub trait AE_InPlace<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize> {
+pub trait AE_InPlace<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize>:
+    Name
+{
     type Error: std::error::Error;
 
     /// The length of the key.
@@ -44,15 +46,12 @@ pub trait AE_InPlace<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const T
 pub trait AE<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize>:
     AE_InPlace<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>
 {
-    type Plaintext: AsRef<[u8]>;
-    type Ciphertext: AsRef<[u8]> + PartialEq + Eq + Serializable;
-
     /// Encrypts the given plaintext using the given nonce and key.
     fn encrypt(
         key: &SymmetricKey<KEY_LENGTH>,
         ptx: &[u8],
         nonce: &[u8; NONCE_LENGTH],
-    ) -> Result<Self::Ciphertext, Self::Error>;
+    ) -> Result<Vec<u8>, Self::Error>;
 
     /// Decrypts the given ciphertext using the given nonce and key.
     ///
@@ -61,7 +60,10 @@ pub trait AE<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGT
     /// Returns an error if the length of the ciphertext is smaller than
     /// NONCE_LENGTH + TAG_LENGTH or if the integrity of the ciphertext could
     /// not be verified.
-    fn decrypt(key: &SymmetricKey<KEY_LENGTH>, ptx: &[u8]) -> Result<Self::Plaintext, Self::Error>;
+    fn decrypt(
+        key: &SymmetricKey<KEY_LENGTH>,
+        ctx: &[u8],
+    ) -> Result<Zeroizing<Vec<u8>>, Self::Error>;
 }
 
 // An AE in place trivially implements an AEAD.
@@ -74,16 +76,11 @@ impl<
 where
     E::Error: From<Error>,
 {
-    type Plaintext = Zeroizing<Vec<u8>>;
-
-    // CIPHERTEXT = NONCE || TAG || ENCRYPTED PLAINTEXT
-    type Ciphertext = Vec<u8>;
-
     fn encrypt(
         key: &SymmetricKey<KEY_LENGTH>,
         ptx: &[u8],
         nonce: &[u8; NONCE_LENGTH],
-    ) -> Result<Self::Ciphertext, Self::Error> {
+    ) -> Result<Vec<u8>, Self::Error> {
         let mut ctx = vec![0; NONCE_LENGTH + TAG_LENGTH + ptx.len()];
         ctx[..NONCE_LENGTH].copy_from_slice(nonce);
         ctx[NONCE_LENGTH + TAG_LENGTH..].copy_from_slice(ptx);
@@ -92,7 +89,10 @@ where
         Ok(ctx)
     }
 
-    fn decrypt(key: &SymmetricKey<KEY_LENGTH>, ctx: &[u8]) -> Result<Self::Plaintext, Self::Error> {
+    fn decrypt(
+        key: &SymmetricKey<KEY_LENGTH>,
+        ctx: &[u8],
+    ) -> Result<Zeroizing<Vec<u8>>, Self::Error> {
         if ctx.len() < TAG_LENGTH + NONCE_LENGTH {
             return Err(Error::DecryptionError.into());
         }
@@ -112,7 +112,8 @@ where
 ///
 /// Implementations of this trait shall guarantee the absence of allocation.
 #[allow(non_camel_case_types)]
-pub trait AEAD_InPlace<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize>
+pub trait AEAD_InPlace<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize>:
+    Name
 {
     type Error: std::error::Error;
 
@@ -152,7 +153,9 @@ pub trait AEAD_InPlace<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const
 ///
 /// This trait provides a more convenient API than `AEAD_InPlace` but performs
 /// allocation.
-pub trait AEAD<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize> {
+pub trait AEAD<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize>:
+    Name
+{
     /// The length of the key.
     const KEY_LENGTH: usize = KEY_LENGTH;
 
@@ -273,7 +276,7 @@ impl<
 }
 
 /// Hash algorithm.
-pub trait HASH<const LENGTH: usize> {
+pub trait HASH<const LENGTH: usize>: Name {
     type State;
     type Error: std::error::Error;
 
@@ -299,7 +302,7 @@ pub trait HASH<const LENGTH: usize> {
 }
 
 /// Extendable Output Function.
-pub trait XOF {
+pub trait XOF: Name {
     type State;
     type Error: std::error::Error;
 
@@ -342,7 +345,7 @@ impl<const LENGTH: usize, H: XOF> HASH<LENGTH> for H {
 }
 
 #[allow(non_camel_case_types)]
-pub trait KDF_InPlace<const KEY_LENGTH: usize> {
+pub trait KDF_InPlace<const KEY_LENGTH: usize>: Name {
     type Error: std::error::Error;
 
     fn derive(key: &mut [u8; KEY_LENGTH], seed: &[u8], info: Vec<&[u8]>)
@@ -366,7 +369,7 @@ impl<const LENGTH: usize, H: HASH<LENGTH>> KDF_InPlace<LENGTH> for H {
 }
 
 /// Key Derivation Function.
-pub trait KDF<const KEY_LENGTH: usize> {
+pub trait KDF<const KEY_LENGTH: usize>: Name {
     type Error: std::error::Error;
 
     fn derive(seed: &[u8], info: Vec<&[u8]>) -> Result<SymmetricKey<KEY_LENGTH>, Self::Error>;
