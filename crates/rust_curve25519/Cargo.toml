@@ -1,6 +1,6 @@
 [package]
 name = "cosmian_rust_curve25519_provider"
-version = "1.0.0"
+version = "2.0.0"
 description = "Pure-Rust Curve25519 provider."
 
 authors = { workspace = true }

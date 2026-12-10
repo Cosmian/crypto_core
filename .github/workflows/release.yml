@@ -1,0 +1,47 @@
+---
+name: Prepare a crate release
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Crate to release
+        required: true
+        type: choice
+        options:
+          - cosmian_crypto_base
+          - cosmian_crypto_core
+          - cosmian_libcrux_provider
+          - cosmian_openssl_provider
+          - cosmian_rust_curve25519_provider
+          - cosmian_rust_nist_ec_provider
+      old-version:
+        description: Current crate version
+        required: true
+        type: string
+      version:
+        description: Release version
+        required: true
+        type: string
+
+jobs:
+  release:
+    permissions:
+      contents: read
+    uses: Cosmian/reusable_workflows/.github/workflows/release.yml@160d261a163943a8e7d8b8a5a8b51f9acf1cea64
+    with:
+      old-version: ${{ inputs.old-version }}
+      version: ${{ inputs.version }}
+      already-prepared: ${{ inputs.old-version == inputs.version }}
+      package: ${{ inputs.package }}
+      tag-prefix: ${{ inputs.package == 'cosmian_crypto_core' && 'v' || format('{0}/v', inputs.package) }}
+      allowed-paths: |
+        Cargo.lock
+        crates/base/Cargo.toml
+        crates/core/Cargo.toml
+        crates/libcrux/Cargo.toml
+        crates/openssl_provider/Cargo.toml
+        crates/rust_curve25519/Cargo.toml
+        crates/rust_nist_ec/Cargo.toml
+    secrets:
+      token: ${{ secrets.RELEASE_TOKEN }}

@@ -92,8 +92,8 @@ x509-cert = { workspace = true, features = [
 zeroize = { workspace = true, features = ["zeroize_derive"] }
 
 [dev-dependencies]
-cosmian_openssl_provider = { path = "../openssl_provider", version = "1.0" }
-cosmian_rust_curve25519_provider = { path = "../rust_curve25519", version = "1.0" }
+cosmian_openssl_provider = { path = "../openssl_provider", version = "2.0" }
+cosmian_rust_curve25519_provider = { path = "../rust_curve25519", version = "2.0" }
 criterion = { workspace = true }
 libc = { workspace = true }
 libsodium-sys-stable = { workspace = true }

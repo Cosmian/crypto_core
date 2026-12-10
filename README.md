@@ -38,6 +38,7 @@ This crate implements the cryptographic primitives (modern encryption and signat
 - [Key Derivation Function (KDF)](#key-derivation-function-kdf)
 - [Blake2 hashing](#blake2-hashing)
 - [Code documentation](#code-documentation)
+- [Releasing a crate](#releasing-a-crate)
 
 <!-- tocstop -->
 
@@ -793,3 +794,21 @@ cargo docs
 ```
 
 It is also available on [doc.rs](https://docs.rs/cosmian_crypto_core/latest/cosmian_crypto_core/).
+
+## Releasing a crate
+
+Run the **Prepare a crate release** workflow from `develop`, selecting one
+crate and entering its current and release versions. Enter the same version
+twice when the manifest is already prepared. For a version bump, update any
+incompatible workspace dependency constraints first.
+
+The workflow checks crates.io, tests and dry-runs publication before creating
+the release tag. The tag publishes only the selected crate: `vX.Y.Z` for
+`cosmian_crypto_core` and `<crate>/vX.Y.Z` for the other crates. Publish
+dependencies first; for the current workspace, publish `cosmian_crypto_base`
+before the providers and `cosmian_crypto_core`.
+
+Configure `RELEASE_TOKEN` with permission to push the protected branches and
+trigger tag workflows, and `CRATES_IO` with permission to publish the crate.
+If finalization fails after creating a release branch, inspect and recover that
+branch before retrying.
