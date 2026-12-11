@@ -8,6 +8,7 @@ members = [
   "crates/rust_curve25519",
 ]
 resolver = "2"
+rust-version = "1.100"
 
 [workspace.package]
 authors = [

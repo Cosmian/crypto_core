@@ -287,8 +287,6 @@ dependencies = [
  "cosmian_openssl_provider",
  "cosmian_rust_curve25519_provider",
  "criterion",
- "getrandom",
- "rand_chacha",
  "tiny-keccak",
 ]
 

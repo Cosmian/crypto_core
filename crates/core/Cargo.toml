@@ -29,8 +29,6 @@ aead = { version = "0.6.1", optional = true }
 aes-gcm = { version = "0.11.1", optional = true }
 blake2 = { workspace = true, optional = true }
 cosmian_crypto_base = { path = "../base", version = "3.0" }
-getrandom = { workspace = true }
-rand_chacha = { workspace = true }
 tiny-keccak = { workspace = true, features = ["kmac", "sha3", "shake"], optional = true }
 
 [dev-dependencies]
@@ -42,6 +40,3 @@ criterion = { workspace = true }
 harness = false
 name = "benches"
 required-features = ["default"]
-
-[package.metadata.cargo-machete]
-ignored = ["getrandom"]
