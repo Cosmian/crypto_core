@@ -2,14 +2,16 @@ use cosmian_crypto_base::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
     implement_abelian_group, implement_commutative_ring, implement_monoid_arithmetic,
     reexport::{
-        rand_core::CryptoRngCore,
+        rand_core::CryptoRng,
         zeroize::{Zeroize, ZeroizeOnDrop},
     },
     traits::{AbelianGroup, Field, Group, Monoid, Ring, Sampling, Seedable},
     Error, Secret,
 };
-use elliptic_curve::{ops::Reduce, PrimeField};
-use p256::Scalar;
+use p256::{
+    elliptic_curve::{ops::Reduce as CurveReduce, Field as CurveField, PrimeField},
+    Scalar, U256,
+};
 use std::{hash::Hash, ops::Div};
 
 const SERIALIZED_SCALAR_LENGTH: usize = 32;
@@ -38,14 +40,14 @@ impl Hash for P256Scalar {
 }
 
 impl Sampling for P256Scalar {
-    fn random(rng: &mut impl CryptoRngCore) -> Self {
-        Self(<Scalar as elliptic_curve::Field>::random(rng))
+    fn random(rng: &mut impl CryptoRng) -> Self {
+        Self(Scalar::random(rng))
     }
 }
 
 impl Seedable<SERIALIZED_SCALAR_LENGTH> for P256Scalar {
     fn from_seed(seed: &Secret<SERIALIZED_SCALAR_LENGTH>) -> Self {
-        Self(Scalar::reduce_bytes((&**seed).into()))
+        Self(Scalar::reduce(&U256::from_le_slice(seed.as_slice())))
     }
 }
 
@@ -144,17 +146,14 @@ impl Serializable for P256Scalar {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cosmian_crypto_base::{
-        bytes_ser_de::test_serialization, reexport::rand_core::SeedableRng,
-        traits::tests::test_field, CsRng,
-    };
+    use cosmian_crypto_base::{bytes_ser_de::test_serialization, traits::tests::test_field, CsRng};
 
     #[test]
     fn test_p256_scalar() {
         test_field::<P256Scalar>();
 
         // Test serialization.
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let s = P256Scalar::random(&mut rng);
         test_serialization(&s).unwrap();
     }

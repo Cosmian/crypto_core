@@ -11,5 +11,3 @@ jobs:
   cargo-deny:
     uses: Cosmian/reusable_workflows/.github/workflows/cargo-audit.yml@develop
     name: Security Audit
-    with:
-      toolchain: 1.97.0

@@ -1,7 +1,7 @@
 use crate::CryptoCoreError;
 use cosmian_crypto_base::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
-    reexport::{rand_core::CryptoRngCore, zeroize::ZeroizeOnDrop},
+    reexport::{rand_core::CryptoRng, zeroize::ZeroizeOnDrop},
     traits::{Field, FixedSizeCBytes, One, Sampling, Zero},
     Secret,
 };
@@ -98,7 +98,7 @@ where
     /// Splits a freshly generated `Secret` into `count` shares, such that any
     /// combination of `thres` such shares can reconstruct it.
     pub fn split(
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
         thres: NonZeroUsize,
         count: NonZeroUsize,
     ) -> Result<(Secret<SIZE>, Vec<ShamirShare<SIZE>>), CryptoCoreError> {
@@ -212,20 +212,16 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{collections::BTreeMap, num::NonZeroUsize};
-
+    use crate::shamir::{ShamirSecretSharing, ShamirShare};
     use cosmian_crypto_base::{
         bytes_ser_de::test_serialization,
-        reexport::rand_core::SeedableRng,
         shuffle_in_place,
         traits::{Field, FixedSizeCBytes, Sampling},
         CsRng,
     };
     use cosmian_openssl_provider::p256::P256Scalar;
     use cosmian_rust_curve25519_provider::R25519Scalar;
-    use zeroize::ZeroizeOnDrop;
-
-    use crate::shamir::{ShamirSecretSharing, ShamirShare};
+    use std::{collections::BTreeMap, num::NonZeroUsize};
 
     #[test]
     fn test_openssl_sss() {
@@ -251,7 +247,7 @@ mod tests {
         const THRES: usize = 3;
         const COUNT: usize = 5;
 
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let (secret, shares) = ShamirSecretSharing::<SIZE, Scalar>::split(
             &mut rng,
             NonZeroUsize::try_from(THRES).unwrap(),

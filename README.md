@@ -130,7 +130,7 @@ In combined mode, the primitive encrypts a plaintext as a single vector of bytes
   type SC = XChaCha20Poly1305;
 
   // A cryptographically secure random generator
-  let mut rng = CsRng::from_entropy();
+  let mut rng = CsRng::from_entropy().unwrap();
 
   // the message to encrypt
   let message = b"my secret message";
@@ -185,7 +185,7 @@ use cosmian_crypto_core::{
 type SC = XChaCha20Poly1305;
 
 // A cryptographically secure random generator
-let mut rng = CsRng::from_entropy();
+let mut rng = CsRng::from_entropy().unwrap();
 
 // the message to encrypt
 let message = b"my secret message";
@@ -255,7 +255,7 @@ const BLOCK_SIZE: usize = 8;
 let aad = b"the aad";
 
 // generate a random key and nonce
-let mut rng = CsRng::from_entropy();
+let mut rng = CsRng::from_entropy().unwrap();
 let secret_key = SymmetricKey::new(&mut rng);
 let nonce = Nonce::new(&mut rng);
 
@@ -361,7 +361,7 @@ use cosmian_crypto_core::{
 };
 
 // A cryptographic random number generator
-let mut rng = CsRng::from_entropy();
+let mut rng = CsRng::from_entropy().unwrap();
 
 // Generate a key pair
 let private_key = X25519PrivateKey::new(&mut rng);
@@ -399,7 +399,7 @@ use cosmian_crypto_core::{
 };
 
 // generate a random key and nonce
-let mut rng = CsRng::from_entropy();
+let mut rng = CsRng::from_entropy().unwrap();
 
 // generate a key pair
 let private_key = X25519PrivateKey::new(&mut rng);
@@ -595,7 +595,7 @@ use cosmian_crypto_core::{
 };
 use zeroize::Zeroizing;
 
-let mut rng = CsRng::from_entropy();
+let mut rng = CsRng::from_entropy().unwrap();
 println!("... Generating a 3072 bit RSA key ...");
 let rsa_private_key = RsaPrivateKey::new(&mut rng, RsaKeyLength::Modulus3072).unwrap();
 
@@ -646,7 +646,7 @@ use cosmian_crypto_core::{
 };
 
 // instantiate a random number generator
-let mut rng = CsRng::from_entropy();
+let mut rng = CsRng::from_entropy().unwrap();
 
 // the message to sign
 let message = b"Hello, world!";
@@ -674,7 +674,7 @@ use cosmian_crypto_core::{
 };
 
 // instantiate a random number generator
-let mut rng = CsRng::from_entropy();
+let mut rng = CsRng::from_entropy().unwrap();
 
 // instantiate the cached signer
 let private_key = Ed25519PrivateKey::new(&mut rng);
@@ -704,7 +704,7 @@ use cosmian_crypto_core::{
     },
     CsRng, Ed25519Keypair, FixedSizeCBytes,
 };
-let mut rng = CsRng::from_entropy();
+let mut rng = CsRng::from_entropy().unwrap();
 let message = b"Hello, world!";
 
 // generate a keypair
@@ -735,7 +735,7 @@ Performance: 1.7µs per instantiation. The next pseudo-random number is generate
 
 ```Rust
 use cosmian_crypto_core::CsRng;
-let mut rng = CsRng::from_entropy();
+let mut rng = CsRng::from_entropy().unwrap();
 ```
 
 ## Key Derivation Function (KDF)

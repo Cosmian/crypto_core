@@ -1,7 +1,7 @@
 use crate::{kem::error::KemError, FFIMonad};
 use cosmian_crypto_base::{
     bytes_ser_de::Serializable,
-    reexport::{rand_core::CryptoRngCore, zeroize::ZeroizeOnDrop},
+    reexport::{rand_core::CryptoRng, zeroize::ZeroizeOnDrop},
     traits::{CyclicGroup, Field, Sampling, KDF, KEM, NIKE},
     SymmetricKey,
 };
@@ -62,7 +62,7 @@ where
     type Error = KemError<KEY_LENGTH, Group, Kdf>;
 
     fn keygen(
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<(Self::DecapsulationKey, Self::EncapsulationKey), Self::Error> {
         let (sk, pk) = <Group as NIKE>::keygen(rng).map_err(Self::Error::Nike)?;
         let sk = sk.manage_error(Self::Error::Ffi)?;
@@ -72,7 +72,7 @@ where
 
     fn enc(
         ek: &Self::EncapsulationKey,
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<(SymmetricKey<KEY_LENGTH>, Self::Encapsulation), Self::Error> {
         let (sk, pk) = <Group as NIKE>::keygen(rng).map_err(Self::Error::Nike)?;
         let ss = (ek * sk).manage_error(Self::Error::Ffi)?;
