@@ -3,7 +3,7 @@ use cosmian_crypto_base::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
     implement_abelian_group, implement_commutative_ring, implement_monoid_arithmetic,
     reexport::{
-        rand_core::CryptoRngCore,
+        rand_core::CryptoRng,
         zeroize::{Zeroize, ZeroizeOnDrop},
     },
     traits::{AbelianGroup, Field, FixedSizeCBytes, Group, Monoid, Ring, Sampling, Seedable, Zero},
@@ -90,7 +90,7 @@ impl Seedable<{ Self::LENGTH }> for P256Scalar {
 }
 
 impl Sampling for P256Scalar {
-    fn random(_rng: &mut impl CryptoRngCore) -> Self {
+    fn random(_rng: &mut impl CryptoRng) -> Self {
         Self(
             EcGroup::from_curve_name(NID)
                 .and_then(|group| EcKey::generate(&group))
@@ -288,22 +288,19 @@ impl Serializable for P256Scalar {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cosmian_crypto_base::{
-        bytes_ser_de::test_serialization, reexport::rand_core::SeedableRng,
-        traits::tests::test_field, CsRng,
-    };
+    use cosmian_crypto_base::{bytes_ser_de::test_serialization, traits::tests::test_field, CsRng};
 
     #[test]
     fn test_p256_scalar() {
         test_field::<P256Scalar>();
 
         // Test serialization.
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let s = P256Scalar::random(&mut rng);
         test_serialization(&s).unwrap();
 
         // Test serialization from seed.
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let seed = Secret::<{ P256Scalar::LENGTH }>::random(&mut rng);
         let s = P256Scalar::from_seed(&seed);
         test_serialization(&s).unwrap();

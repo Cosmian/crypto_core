@@ -2,14 +2,16 @@ use cosmian_crypto_base::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
     implement_abelian_group, implement_monoid_arithmetic,
     reexport::{
-        rand_core::CryptoRngCore,
+        rand_core::CryptoRng,
         zeroize::{Zeroize, ZeroizeOnDrop},
     },
     traits::{AbelianGroup, Group, Monoid, One, Sampling},
     Error,
 };
-use elliptic_curve::group::GroupEncoding;
-use p256::ProjectivePoint;
+use p256::{
+    elliptic_curve::{group::GroupEncoding, Group as CurveGroup},
+    ProjectivePoint,
+};
 use std::{hash::Hash, ops::Mul};
 
 use crate::p256::P256Scalar;
@@ -40,10 +42,8 @@ impl Hash for P256Point {
 }
 
 impl Sampling for P256Point {
-    fn random(rng: &mut impl CryptoRngCore) -> Self {
-        Self(<ProjectivePoint as elliptic_curve::group::Group>::random(
-            rng,
-        ))
+    fn random(rng: &mut impl CryptoRng) -> Self {
+        Self(ProjectivePoint::random(rng))
     }
 }
 
@@ -146,17 +146,14 @@ impl From<&P256Scalar> for P256Point {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cosmian_crypto_base::{
-        bytes_ser_de::test_serialization, reexport::rand_core::SeedableRng,
-        traits::tests::test_group, CsRng,
-    };
+    use cosmian_crypto_base::{bytes_ser_de::test_serialization, traits::tests::test_group, CsRng};
 
     #[test]
     fn test_p256_point() {
         test_group::<P256Point>();
 
         // Test serialization.
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let p = P256Point::random(&mut rng);
         test_serialization(&p).unwrap();
     }

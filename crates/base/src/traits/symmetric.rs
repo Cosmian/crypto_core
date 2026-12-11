@@ -164,17 +164,13 @@ pub trait AEAD<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LEN
 
     type Error: std::error::Error;
 
-    type Plaintext;
-
-    type Ciphertext;
-
     /// Encrypts the given plaintext using the given key, nonce and associated data.
     fn encrypt(
         key: &SymmetricKey<KEY_LENGTH>,
         ptx: &[u8],
         nonce: &[u8; NONCE_LENGTH],
         ad: &[u8],
-    ) -> Result<Self::Ciphertext, Self::Error>;
+    ) -> Result<Vec<u8>, Self::Error>;
 
     /// Decrypts the given ciphertext using the given key and associated data.
     ///
@@ -187,7 +183,7 @@ pub trait AEAD<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LEN
         key: &SymmetricKey<KEY_LENGTH>,
         ctx: &[u8],
         ad: &[u8],
-    ) -> Result<Self::Plaintext, Self::Error>;
+    ) -> Result<Zeroizing<Vec<u8>>, Self::Error>;
 }
 
 // An AEAD in place trivially implements an AEAD.
@@ -202,17 +198,12 @@ where
 {
     type Error = E::Error;
 
-    type Plaintext = Zeroizing<Vec<u8>>;
-
-    // CIPHERTEXT = NONCE || TAG || ENCRYPTED PLAINTEXT
-    type Ciphertext = Vec<u8>;
-
     fn encrypt(
         key: &SymmetricKey<KEY_LENGTH>,
         ptx: &[u8],
         nonce: &[u8; NONCE_LENGTH],
         ad: &[u8],
-    ) -> Result<Self::Ciphertext, Self::Error> {
+    ) -> Result<Vec<u8>, Self::Error> {
         let mut ctx = vec![0; NONCE_LENGTH + TAG_LENGTH + ptx.len()];
         ctx[..NONCE_LENGTH].copy_from_slice(nonce);
         ctx[NONCE_LENGTH + TAG_LENGTH..].copy_from_slice(ptx);
@@ -225,7 +216,7 @@ where
         key: &SymmetricKey<KEY_LENGTH>,
         ctx: &[u8],
         ad: &[u8],
-    ) -> Result<Self::Plaintext, Self::Error> {
+    ) -> Result<Zeroizing<Vec<u8>>, Self::Error> {
         if ctx.len() < TAG_LENGTH + NONCE_LENGTH {
             return Err(Error::DecryptionError.into());
         }

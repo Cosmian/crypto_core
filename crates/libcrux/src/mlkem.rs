@@ -5,19 +5,19 @@ macro_rules! make_mlkem {
      ($dk:ident, $sk:ident, $dk_size:tt, $dk_name:tt)) => {
         pub mod $module {
 
+            use crate::error::Error;
             use core::ops::{Deref, IndexMut};
-            use std::pin::Pin;
-
             use cosmian_crypto_base::{
                 bytes_ser_de::{Deserializer, Serializable, Serializer},
                 reexport::{
-                    rand_core::CryptoRngCore,
+                    rand_core::CryptoRng,
                     zeroize::{Zeroize, ZeroizeOnDrop},
                 },
                 traits::{SeedableKEM, KEM},
-                Error, Secret, SymmetricKey,
+                Secret, SymmetricKey,
             };
             use libcrux_ml_kem::$module;
+            use std::pin::Pin;
 
             #[derive(Clone)]
             pub struct $enc($module::$ctx);
@@ -48,14 +48,13 @@ macro_rules! make_mlkem {
                 }
 
                 fn write(&self, ser: &mut Serializer) -> Result<usize, Self::Error> {
-                    ser.write_array(self.0.as_slice())
+                    ser.write_array(self.0.as_slice()).map_err(Error::from)
                 }
 
                 fn read(de: &mut Deserializer) -> Result<Self, Self::Error> {
-                    Ok(Self(
-                        $module::$ctx::try_from(de.read_array::<{ Self::LENGTH }>()?)
-                            .map_err(|e| Error::GenericDeserializationError(e.to_string()))?,
-                    ))
+                    Ok(Self($module::$ctx::from(
+                        de.read_array::<{ Self::LENGTH }>()?,
+                    )))
                 }
             }
 
@@ -88,14 +87,18 @@ macro_rules! make_mlkem {
                 }
 
                 fn write(&self, ser: &mut Serializer) -> Result<usize, Self::Error> {
-                    ser.write_array(self.0.as_slice())
+                    ser.write_array(self.0.as_slice()).map_err(Error::from)
                 }
 
                 fn read(de: &mut Deserializer) -> Result<Self, Self::Error> {
-                    Ok(Self(Box::pin(
-                        $module::$pk::try_from(de.read_array::<{ Self::LENGTH }>()?)
-                            .map_err(|e| Error::GenericDeserializationError(e.to_string()))?,
-                    )))
+                    let ek = $module::$pk::from(de.read_array::<{ Self::LENGTH }>()?);
+                    if $module::validate_public_key(&ek) {
+                        Ok(Self(Box::pin(ek)))
+                    } else {
+                        Err(Error::Deserialization(
+                            "invalid encapsulation key bytes".to_string(),
+                        ))
+                    }
                 }
             }
 
@@ -128,17 +131,14 @@ macro_rules! make_mlkem {
                 }
 
                 fn write(&self, ser: &mut Serializer) -> Result<usize, Self::Error> {
-                    ser.write_array(self.0.as_slice())
+                    ser.write_array(self.0.as_slice()).map_err(Error::from)
                 }
 
                 fn read(de: &mut Deserializer) -> Result<Self, Self::Error> {
                     let mut bytes = de.read_array::<{ Self::LENGTH }>()?;
-                    let dk =
-                        Self(Box::pin($module::$sk::try_from(&bytes).map_err(|e| {
-                            Error::GenericDeserializationError(e.to_string())
-                        })?));
+                    let dk = $module::$sk::from(&bytes);
                     bytes.zeroize();
-                    Ok(dk)
+                    Ok(Self(Box::pin(dk)))
                 }
             }
 
@@ -155,7 +155,7 @@ macro_rules! make_mlkem {
                 type Error = Error;
 
                 fn keygen(
-                    rng: &mut impl CryptoRngCore,
+                    rng: &mut impl CryptoRng,
                 ) -> Result<(Self::DecapsulationKey, Self::EncapsulationKey), Self::Error> {
                     let mut randomness = [0; libcrux_ml_kem::KEY_GENERATION_SEED_SIZE];
                     rng.fill_bytes(&mut randomness);
@@ -165,7 +165,7 @@ macro_rules! make_mlkem {
 
                 fn enc(
                     ek: &Self::EncapsulationKey,
-                    rng: &mut impl CryptoRngCore,
+                    rng: &mut impl CryptoRng,
                 ) -> Result<(SymmetricKey<32>, Self::Encapsulation), Self::Error> {
                     let mut randomness = [0; libcrux_ml_kem::SHARED_SECRET_SIZE];
                     rng.fill_bytes(&mut randomness);

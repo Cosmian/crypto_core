@@ -927,18 +927,18 @@ pub fn test_serialization<T: PartialEq + Debug + Serializable>(v: &T) -> Result<
 
 #[cfg(test)]
 mod tests {
-    use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-
-    use super::{test_serialization, to_leb128_len, Deserializer, Serializable, Serializer};
     use crate::{
-        bytes_ser_de::{pack, unpack},
-        reexport::rand_core::{RngCore, SeedableRng},
+        bytes_ser_de::{
+            pack, test_serialization, to_leb128_len, unpack, Deserializer, Serializable, Serializer,
+        },
         CsRng, Error,
     };
+    use rand_core::Rng;
+    use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
     #[test]
     fn test_to_leb128_len() {
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let mut ser = Serializer::new();
         for i in 1..1000 {
             let n = rng.next_u32();
@@ -1000,9 +1000,11 @@ mod tests {
         // Tests all vector lengths from 0 to 2^12 ~ 4096, which is a
         // significant-enough sample of values, leading to write both
         // terminating and non-terminating bytes.
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         for i in 0..(1 << 12) {
-            let booleans = (0..i).map(|_| rng.next_u32() % 2 == 0).collect::<Vec<_>>();
+            let booleans = (0..i)
+                .map(|_| rng.next_u32().is_multiple_of(2))
+                .collect::<Vec<_>>();
             let mut ser = Serializer::new();
             ser.write_packed_booleans(&booleans).unwrap();
             let bytes = ser.finalize();
@@ -1013,7 +1015,7 @@ mod tests {
 
     #[test]
     fn test_base_serializations() {
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
 
         let n = 0u64;
         test_serialization(&n).unwrap();

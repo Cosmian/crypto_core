@@ -36,16 +36,14 @@ impl<
     type SecretKey = Kem::DecapsulationKey;
     type Error = PkeError<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, E>;
 
-    fn keygen(
-        rng: &mut impl CryptoRngCore,
-    ) -> Result<(Self::SecretKey, Self::PublicKey), Self::Error> {
+    fn keygen(rng: &mut impl CryptoRng) -> Result<(Self::SecretKey, Self::PublicKey), Self::Error> {
         Kem::keygen(rng).map_err(Self::Error::Kem)
     }
 
     fn encrypt(
         pk: &Self::PublicKey,
         ptx: &[u8],
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<Self::Ciphertext, Self::Error> {
         let (key, enc) = Kem::enc(pk, rng).map_err(Self::Error::Kem)?;
         let mut nonce = [0; NONCE_LENGTH];
@@ -125,16 +123,14 @@ where
     type SecretKey = Kem::DecapsulationKey;
     type Error = SealBoxError<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH, Kem, H, E>;
 
-    fn keygen(
-        rng: &mut impl CryptoRngCore,
-    ) -> Result<(Self::SecretKey, Self::PublicKey), Self::Error> {
+    fn keygen(rng: &mut impl CryptoRng) -> Result<(Self::SecretKey, Self::PublicKey), Self::Error> {
         Kem::keygen(rng).map_err(Self::Error::Kem)
     }
 
     fn encrypt(
         pk: &Self::PublicKey,
         ptx: &[u8],
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<Self::Ciphertext, Self::Error> {
         let (key, enc) = Kem::enc(pk, rng).map_err(Self::Error::Kem)?;
         let nonce = Self::get_nonce(pk, &enc)?;

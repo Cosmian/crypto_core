@@ -1,7 +1,7 @@
 use cosmian_crypto_base::{
     bytes_ser_de::{Deserializer, Serializable, Serializer},
     reexport::{
-        rand_core::CryptoRngCore,
+        rand_core::CryptoRng,
         zeroize::{Zeroize, ZeroizeOnDrop},
     },
     traits::SignatureScheme,
@@ -83,7 +83,7 @@ impl SignatureScheme for Ed25519 {
     type Error = Error;
 
     fn keygen(
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<(Self::SigningKey, Self::VerifyingKey), Self::Error> {
         let mut secret = [0; ed25519_dalek::SECRET_KEY_LENGTH];
         rng.fill_bytes(&mut secret);
@@ -96,7 +96,7 @@ impl SignatureScheme for Ed25519 {
     fn sign(
         sk: &Self::SigningKey,
         msg: &[u8],
-        _rng: &mut impl CryptoRngCore,
+        _rng: &mut impl CryptoRng,
     ) -> Result<Self::Signature, Self::Error> {
         Ok(Signature(sk.0.sign(msg)))
     }
@@ -115,15 +115,11 @@ impl SignatureScheme for Ed25519 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cosmian_crypto_base::{
-        reexport::rand_core::{RngCore, SeedableRng},
-        traits::Seal,
-        CsRng,
-    };
+    use cosmian_crypto_base::{reexport::rand_core::Rng, traits::Seal, CsRng};
 
     #[test]
     fn test_ed25519_signature() {
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let (sk, vk) = Ed25519::keygen(&mut rng).unwrap();
         let msg = {
             let mut msg = vec![0; 73];

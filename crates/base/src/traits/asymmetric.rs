@@ -1,6 +1,6 @@
 use crate::{
     bytes_ser_de::Serializable,
-    reexport::{rand_core::CryptoRngCore, zeroize::ZeroizeOnDrop},
+    reexport::{rand_core::CryptoRng, zeroize::ZeroizeOnDrop},
     traits::{AuthenticationScheme, CyclicGroup, Field, One, Sampling, Seedable},
     Error, Secret, SymmetricKey,
 };
@@ -24,9 +24,7 @@ pub trait NIKE {
     type Error: std::error::Error;
 
     /// Generates a new random keypair.
-    fn keygen(
-        rng: &mut impl CryptoRngCore,
-    ) -> Result<(Self::SecretKey, Self::PublicKey), Self::Error>;
+    fn keygen(rng: &mut impl CryptoRng) -> Result<(Self::SecretKey, Self::PublicKey), Self::Error>;
 
     /// Generates the shared secret associated to the given keypair.
     fn shared_secret(
@@ -62,9 +60,7 @@ where
 
     type Error = Error;
 
-    fn keygen(
-        rng: &mut impl CryptoRngCore,
-    ) -> Result<(Self::SecretKey, Self::PublicKey), Self::Error> {
+    fn keygen(rng: &mut impl CryptoRng) -> Result<(Self::SecretKey, Self::PublicKey), Self::Error> {
         let sk = T::Multiplicity::random(rng);
         let pk = T::Element::one() * &sk;
         Ok((sk, pk))
@@ -154,14 +150,14 @@ pub trait KEM<const KEY_LENGTH: usize> {
 
     /// Generates a new random keypair.
     fn keygen(
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<(Self::DecapsulationKey, Self::EncapsulationKey), Self::Error>;
 
     /// Generates an encapsulation of a random session key, and returns both the
     /// key and its encapsulation.
     fn enc(
         ek: &Self::EncapsulationKey,
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<(SymmetricKey<KEY_LENGTH>, Self::Encapsulation), Self::Error>;
 
     /// Attempts opening the given encapsulation. Upon failure to decapsulate,
@@ -203,14 +199,12 @@ pub trait PKE {
     type SecretKey: ZeroizeOnDrop;
     type Error: std::error::Error;
 
-    fn keygen(
-        rng: &mut impl CryptoRngCore,
-    ) -> Result<(Self::SecretKey, Self::PublicKey), Self::Error>;
+    fn keygen(rng: &mut impl CryptoRng) -> Result<(Self::SecretKey, Self::PublicKey), Self::Error>;
 
     fn encrypt(
         pk: &Self::PublicKey,
         ptx: &[u8],
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<Self::Ciphertext, Self::Error>;
 
     fn decrypt(
@@ -226,13 +220,13 @@ pub trait SignatureScheme {
     type Error: std::error::Error;
 
     fn keygen(
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<(Self::SigningKey, Self::VerifyingKey), Self::Error>;
 
     fn sign(
         sk: &Self::SigningKey,
         msg: &[u8],
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<Self::Signature, Self::Error>;
 
     fn verify(
@@ -251,7 +245,7 @@ impl<T: SignatureScheme> AuthenticationScheme for T {
     fn prove(
         sk: &Self::ProvingKey,
         msg: &[u8],
-        rng: &mut impl CryptoRngCore,
+        rng: &mut impl CryptoRng,
     ) -> Result<Self::Proof, Self::Error> {
         Self::sign(sk, msg, rng)
     }

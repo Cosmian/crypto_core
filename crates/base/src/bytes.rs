@@ -16,7 +16,7 @@ macro_rules! _define_byte_type {
             use std::ops::{Deref, DerefMut};
 
             use $crate::{
-                bytes_ser_de::Serializable, reexport::rand_core::RngCore, traits::Sampling,
+                bytes_ser_de::Serializable, reexport::rand_core::CryptoRng, traits::Sampling,
             };
 
             #[derive(Debug, Clone, Hash, PartialEq, Eq)]
@@ -76,7 +76,7 @@ macro_rules! _define_byte_type {
             }
 
             impl<const LENGTH: usize> Sampling for $name<LENGTH> {
-                fn random(rng: &mut impl RngCore) -> Self {
+                fn random(rng: &mut impl CryptoRng) -> Self {
                     let mut bytes = [0; LENGTH];
                     rng.fill_bytes(&mut bytes);
                     Self(bytes)
@@ -108,7 +108,6 @@ macro_rules! _define_byte_type {
 #[cfg(test)]
 mod tests {
     use crate::{bytes_ser_de::test_serialization, traits::Sampling, CsRng};
-    use rand_core::SeedableRng;
 
     /// Defines two new byte types (thus asserting definitions are hygienic),
     /// test their serializations and implement some more stuff for one of them
@@ -119,7 +118,7 @@ mod tests {
         define_byte_type!(B1);
         define_byte_type!(B2);
 
-        let mut rng = CsRng::from_entropy();
+        let mut rng = CsRng::from_entropy().unwrap();
         let b1 = B1::<32>::random(&mut rng);
         let b2 = B2::<32>::random(&mut rng);
 
