@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "cosmian_openssl_provider"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "cosmian_crypto_base",
  "cosmian_crypto_core",
@@ -312,7 +312,7 @@ dependencies = [
 
 [[package]]
 name = "cosmian_rust_curve25519_provider"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "cosmian_crypto_base",
  "cosmian_crypto_core",
