@@ -18,7 +18,7 @@ impl CyclicGroup for R25519 {
 impl R25519GroupProvider for R25519 {}
 
 impl R25519 {
-    pub const R25519_KEY_LENGTH: usize = 32;
+    pub const KEY_LENGTH: usize = 32;
 }
 
 #[cfg(test)]
@@ -43,8 +43,7 @@ mod tests {
             asymmetric::cyclic_group_to_kem::GenericKem, tests::test_kem,
         };
 
-        const R25519_KEY_LENGTH: usize = 32;
-        type R25519Kem = GenericKem<R25519_KEY_LENGTH, R25519, Kdf256>;
-        test_kem::<R25519_KEY_LENGTH, R25519Kem>();
+        type R25519Kem = GenericKem<{ R25519::KEY_LENGTH }, R25519, Kdf256>;
+        test_kem::<{ R25519::KEY_LENGTH }, R25519Kem>();
     }
 }

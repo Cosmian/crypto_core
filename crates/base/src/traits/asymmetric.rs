@@ -258,7 +258,7 @@ impl<T: SignatureScheme> AuthenticationScheme for T {
 #[cfg(feature = "test-utils")]
 pub mod benches {
     use crate::{
-        bytes_ser_de::{bench::bench_serialization, Serializable},
+        bytes_ser_de::bench::bench_serialization,
         traits::asymmetric::{SignatureScheme, KEM, NIKE},
         CsRng,
     };
@@ -273,7 +273,7 @@ pub mod benches {
             b.iter(|| Nike::keygen(&mut rng).unwrap());
         });
 
-        c.bench_function(&format!("{}/Encapsulation", name), |b| {
+        c.bench_function(&format!("{}/Shared Secret", name), |b| {
             b.iter(|| Nike::shared_secret(&sk, &pk).unwrap());
         });
 
@@ -281,10 +281,7 @@ pub mod benches {
         bench_serialization(&format!("{} PK", name), &pk, c);
     }
 
-    pub fn bench_kem<const KEY_LENGTH: usize, Kem: KEM<KEY_LENGTH>>(name: &str, c: &mut Criterion)
-    where
-        Kem::DecapsulationKey: Serializable,
-    {
+    pub fn bench_kem<const KEY_LENGTH: usize, Kem: KEM<KEY_LENGTH>>(name: &str, c: &mut Criterion) {
         let mut rng = CsRng::from_entropy().unwrap();
         let (dk, ek) = Kem::keygen(&mut rng).unwrap();
         let (_key, enc) = Kem::enc(&ek, &mut rng).unwrap();
