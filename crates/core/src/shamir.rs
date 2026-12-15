@@ -61,7 +61,7 @@ impl<Scalar: Serializable> Serializable for ShamirShare<Scalar> {
 }
 
 /// This type is a module that implements Shamir secret sharing based on an
-/// abstract scalar type which serialized byte size is given at compile time.
+/// abstract scalar field.
 pub struct ShamirSecretSharing<const SIZE: usize, Scalar: Field, Hash: HASH<SIZE>>(
     PhantomData<(Scalar, Hash)>,
 )
@@ -142,16 +142,13 @@ where
                 .expect("(1 < threshold) && (threshold = degree + 1) => 0 < degree"),
         )?;
 
-        let shares =
-            (1..=count.get()).try_fold(Vec::with_capacity(count.get()), |mut acc, index| {
-                let share = ShamirShare {
-                    index: NonZeroUsize::new(index).expect("1 <= index <= count"),
-                    thres,
-                    e_i: Self::poly_eval(&coeffs, &Self::ith_scalar(index)),
-                };
-                acc.push(share);
-                Ok::<_, CryptoCoreError>(acc)
-            })?;
+        let shares = (1..=count.get())
+            .map(|index| ShamirShare {
+                index: NonZeroUsize::new(index).expect("1 <= index <= count"),
+                thres,
+                e_i: Self::poly_eval(&coeffs, &Self::ith_scalar(index)),
+            })
+            .collect();
 
         Ok((secret, shares))
     }
