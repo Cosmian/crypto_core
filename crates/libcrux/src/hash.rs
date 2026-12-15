@@ -1,4 +1,4 @@
-use cosmian_crypto_base::traits::{HASH, SHA256, SHA3_256, SHA3_512, SHA512};
+use cosmian_crypto_base::traits::symmetric::{HASH, SHA256, SHA3_256, SHA3_512, SHA512};
 use libcrux_sha2::Digest;
 use libcrux_traits::digest::{
     arrayref::DigestIncremental, DigestIncrementalBase, InitializeDigestState,
@@ -105,7 +105,7 @@ impl SHA3_512 for Sha3_512 {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cosmian_crypto_base::traits::test_sha256;
+    use cosmian_crypto_base::traits::symmetric::test_sha256;
 
     #[test]
     fn test_libcrux_sha256() {

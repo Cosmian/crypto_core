@@ -24,7 +24,7 @@ use getrandom::SysRng;
 pub use key::SymmetricKey;
 pub use secret::Secret;
 
-use rand_core::{CryptoRng, SeedableRng, TryCryptoRng, TryRng};
+use rand_core::{CryptoRng, Rng, SeedableRng, TryCryptoRng, TryRng};
 
 /// Use `ChaCha` with 12 rounds as cryptographic RNG.
 #[derive(Clone, PartialEq, Eq)]
@@ -62,6 +62,12 @@ impl CsRng {
         rand_chacha::ChaCha12Rng::try_from_rng(&mut SysRng)
             .map(Self)
             .map_err(|e| Error::System(e.to_string()))
+    }
+
+    pub fn draw<const LENGTH: usize>(&mut self) -> [u8; LENGTH] {
+        let mut msg = [0; LENGTH];
+        self.0.fill_bytes(&mut msg);
+        msg
     }
 }
 

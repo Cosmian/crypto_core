@@ -15,6 +15,11 @@ crate-type = ["lib", "staticlib"]
 name = "cosmian_rust_curve25519_provider"
 path = "src/lib.rs"
 
+[[bench]]
+harness = false
+name = "benches"
+required-features = ["cosmian_crypto_base/test-utils"]
+
 [dependencies]
 cosmian_crypto_base = { path = "../base", version = "3.0" }
 curve25519-dalek = { workspace = true, features = ["rand_core"] }
@@ -22,3 +27,4 @@ ed25519-dalek.workspace = true
 
 [dev-dependencies]
 cosmian_crypto_core = { path = "../core", default-features = false, features = ["sha3"] }
+criterion = { workspace = true }
