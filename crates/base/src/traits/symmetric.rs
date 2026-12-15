@@ -1,10 +1,12 @@
-use crate::{reexport::zeroize::Zeroizing, Error, SymmetricKey};
+use crate::{reexport::zeroize::Zeroizing, traits::Name, Error, SymmetricKey};
 
 /// Authenticated Encryption scheme.
 ///
 /// Implementations of this trait shall guarantee the absence of allocation.
 #[allow(non_camel_case_types)]
-pub trait AE_InPlace<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize> {
+pub trait AE_InPlace<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize>:
+    Name
+{
     type Error: std::error::Error;
 
     /// The length of the key.
@@ -110,7 +112,8 @@ where
 ///
 /// Implementations of this trait shall guarantee the absence of allocation.
 #[allow(non_camel_case_types)]
-pub trait AEAD_InPlace<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize>
+pub trait AEAD_InPlace<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize>:
+    Name
 {
     type Error: std::error::Error;
 
@@ -150,7 +153,9 @@ pub trait AEAD_InPlace<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const
 ///
 /// This trait provides a more convenient API than `AEAD_InPlace` but performs
 /// allocation.
-pub trait AEAD<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize> {
+pub trait AEAD<const KEY_LENGTH: usize, const NONCE_LENGTH: usize, const TAG_LENGTH: usize>:
+    Name
+{
     /// The length of the key.
     const KEY_LENGTH: usize = KEY_LENGTH;
 
@@ -270,8 +275,52 @@ impl<
     }
 }
 
+#[macro_export]
+macro_rules! impl_encryption_scheme_for_aead {
+    ($S: ident) => {
+        impl EncryptionScheme for $S
+        {
+            type Ek = SymmetricKey<{$S::KEY_LENGTH}>;
+
+            type Dk = SymmetricKey<{$S::KEY_LENGTH}>;
+
+            type Ciphertext = Vec<u8>;
+
+            type Error = <$S as AEAD<{$S::KEY_LENGTH}, {$S::NONCE_LENGTH}, {$S::TAG_LENGTH}>>::Error;
+
+            fn keygen(
+                rng: &mut impl cosmian_crypto_base::reexport::rand_core::CryptoRng,
+            ) -> Result<(Self::Dk, Self::Ek), Self::Error> {
+                let key1 = <cosmian_crypto_base::SymmetricKey<{ $S::KEY_LENGTH }> as cosmian_crypto_base::traits::Sampling>::random(rng);
+                let key2 = key1.clone();
+                Ok((key1, key2))
+            }
+
+            fn encrypt(
+                pk: &Self::Ek,
+                ad: &[u8],
+                ptx: &[u8],
+                rng: &mut impl cosmian_crypto_base::reexport::rand_core::CryptoRng,
+            ) -> Result<Self::Ciphertext, Self::Error> {
+                let mut nonce = [0; $S::NONCE_LENGTH];
+                rng.fill_bytes(&mut nonce);
+                <$S as AEAD<_, _, _>>::encrypt(pk, ptx, &nonce, ad)
+            }
+
+            fn decrypt(
+                sk: &Self::Dk,
+                ad: &[u8],
+                ctx: &Self::Ciphertext,
+            ) -> Result<cosmian_crypto_base::reexport::zeroize::Zeroizing<Vec<u8>>, Self::Error>
+            {
+                <$S as AEAD<_, _, _>>::decrypt(sk, ctx, ad)
+            }
+        }
+    };
+}
+
 /// Hash algorithm.
-pub trait HASH<const LENGTH: usize> {
+pub trait HASH<const LENGTH: usize>: Name {
     type State;
     type Error: std::error::Error;
 
@@ -297,7 +346,7 @@ pub trait HASH<const LENGTH: usize> {
 }
 
 /// Extendable Output Function.
-pub trait XOF {
+pub trait XOF: Name {
     type State;
     type Error: std::error::Error;
 
@@ -340,7 +389,7 @@ impl<const LENGTH: usize, H: XOF> HASH<LENGTH> for H {
 }
 
 #[allow(non_camel_case_types)]
-pub trait KDF_InPlace<const KEY_LENGTH: usize> {
+pub trait KDF_InPlace<const KEY_LENGTH: usize>: Name {
     type Error: std::error::Error;
 
     fn derive(key: &mut [u8; KEY_LENGTH], seed: &[u8], info: Vec<&[u8]>)
@@ -364,7 +413,7 @@ impl<const LENGTH: usize, H: HASH<LENGTH>> KDF_InPlace<LENGTH> for H {
 }
 
 /// Key Derivation Function.
-pub trait KDF<const KEY_LENGTH: usize> {
+pub trait KDF<const KEY_LENGTH: usize>: Name {
     type Error: std::error::Error;
 
     fn derive(seed: &[u8], info: Vec<&[u8]>) -> Result<SymmetricKey<KEY_LENGTH>, Self::Error>;
@@ -475,8 +524,8 @@ pub mod benches {
 
     pub fn bench_ae<
         const KEY_LENGTH: usize,
-        const TAG_LENGTH: usize,
         const NONCE_LENGTH: usize,
+        const TAG_LENGTH: usize,
         Ae: AE<KEY_LENGTH, NONCE_LENGTH, TAG_LENGTH>,
     >(
         name: &str,
