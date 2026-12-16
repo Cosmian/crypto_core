@@ -810,5 +810,8 @@ before the providers and `cosmian_crypto_core`.
 
 Configure `RELEASE_TOKEN` with permission to push the protected branches and
 trigger tag workflows, and `CRATES_IO` with permission to publish the crate.
-If finalization fails after creating a release branch, inspect and recover that
-branch before retrying.
+Runs for the same repository are queued, never cancelled. If a run fails after
+creating the release branch or the tag, fix the cause (push a fix to
+`release/X.Y.Z` if its CI failed) and run the workflow again with the same
+versions: it resumes and skips the steps already done. `main` must not contain
+commits that are absent from the release branch.
