@@ -11,7 +11,7 @@ use cosmian_crypto_base::{
 };
 use openssl::{
     bn::{BigNum, BigNumContext},
-    ec::{EcGroup, EcKey},
+    ec::EcGroup,
     error::ErrorStack,
 };
 use std::ops::Div;
@@ -28,6 +28,16 @@ fn get_group_order(ctxt: &mut BigNumContext) -> Result<BigNum, ErrorStack> {
     let group = EcGroup::from_curve_name(NID)?;
     group.order(&mut order, ctxt)?;
     Ok(order)
+}
+
+/// Interprets `bytes` as a big-endian integer and reduces it modulo the group order.
+fn reduce_mod_order(bytes: &[u8]) -> Result<BigNum, ErrorStack> {
+    let n = BigNum::from_slice(bytes)?;
+    let mut ctxt = BigNumContext::new()?;
+    let mut res = BigNum::new()?;
+    let order = get_group_order(&mut ctxt)?;
+    res.nnmod(&n, &order, &mut ctxt)?;
+    Ok(res)
 }
 
 #[derive(Debug)]
@@ -77,25 +87,20 @@ impl P256Scalar {
 
 impl Seedable<{ Self::LENGTH }> for P256Scalar {
     fn from_seed(seed: &Secret<{ Self::LENGTH }>) -> Self {
-        let from_seed = |seed: &Secret<{ Self::LENGTH }>| {
-            let n = BigNum::from_slice(&**seed)?;
-            let mut ctxt = BigNumContext::new()?;
-            let mut res = BigNum::new()?;
-            let order = get_group_order(&mut ctxt)?;
-            res.nnmod(&n, &order, &mut ctxt)?;
-            Ok(res)
-        };
-        Self(from_seed(seed))
+        Self(reduce_mod_order(&**seed))
     }
 }
 
 impl Sampling for P256Scalar {
-    fn random(_rng: &mut impl CryptoRng) -> Self {
-        Self(
-            EcGroup::from_curve_name(NID)
-                .and_then(|group| EcKey::generate(&group))
-                .and_then(|key| key.private_key().to_owned()),
-        )
+    /// Draws 48 bytes (the group order size plus 128 bits, so that the modular
+    /// reduction bias is below 2^-128) from `rng` and reduces them modulo the
+    /// group order. The result is a deterministic function of the RNG stream.
+    fn random(rng: &mut impl CryptoRng) -> Self {
+        let mut bytes = [0_u8; 48];
+        rng.fill_bytes(&mut bytes);
+        let scalar = reduce_mod_order(&bytes);
+        bytes.zeroize();
+        Self(scalar)
     }
 }
 
@@ -288,7 +293,10 @@ impl Serializable for P256Scalar {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cosmian_crypto_base::{bytes_ser_de::test_serialization, traits::tests::test_field, CsRng};
+    use cosmian_crypto_base::{
+        bytes_ser_de::test_serialization, reexport::rand_core::SeedableRng,
+        traits::tests::test_field, CsRng,
+    };
 
     #[test]
     fn test_p256_scalar() {
@@ -304,5 +312,12 @@ mod tests {
         let seed = Secret::<{ P256Scalar::LENGTH }>::random(&mut rng);
         let s = P256Scalar::from_seed(&seed);
         test_serialization(&s).unwrap();
+    }
+
+    #[test]
+    fn test_p256_scalar_random_honours_rng() {
+        let sample = |seed: u8| P256Scalar::random(&mut CsRng::from_seed([seed; 32]));
+        assert_eq!(sample(1), sample(1));
+        assert_ne!(sample(1), sample(2));
     }
 }
