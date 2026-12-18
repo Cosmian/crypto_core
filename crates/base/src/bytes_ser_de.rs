@@ -925,6 +925,22 @@ pub fn test_serialization<T: PartialEq + Debug + Serializable>(v: &T) -> Result<
     Ok(())
 }
 
+#[cfg(feature = "test-utils")]
+pub mod bench {
+    use crate::bytes_ser_de::Serializable;
+    use criterion::Criterion;
+
+    pub fn bench_serialization<T: Serializable>(name: &str, value: &T, c: &mut Criterion) {
+        let bytes = value.serialize().unwrap();
+        c.bench_function(&format!("{}/Serialize", name), |b| {
+            b.iter(|| value.serialize().unwrap());
+        });
+        c.bench_function(&format!("{}/Deserialize", name), |b| {
+            b.iter(|| T::deserialize(&bytes).unwrap());
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::{

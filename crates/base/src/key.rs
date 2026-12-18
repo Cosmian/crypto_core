@@ -4,6 +4,7 @@ use core::{hash::Hash, ops::Deref};
 use std::ops::DerefMut;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
+use crate::bytes_ser_de::{Deserializer, Serializer};
 use crate::{bytes_ser_de::Serializable, Error};
 use crate::{reexport::rand_core::CryptoRng, traits::Sampling, Secret};
 
@@ -53,7 +54,9 @@ impl<const LENGTH: usize> From<Secret<LENGTH>> for SymmetricKey<LENGTH> {
 
 impl<const LENGTH: usize> From<SymmetricKey<LENGTH>> for Zeroizing<Vec<u8>> {
     fn from(value: SymmetricKey<LENGTH>) -> Self {
-        Zeroizing::new(value.0.to_vec())
+        let mut bytes = Zeroizing::new(vec![0; LENGTH]);
+        bytes.copy_from_slice(&*value);
+        bytes
     }
 }
 
@@ -64,11 +67,11 @@ impl<const LENGTH: usize> Serializable for SymmetricKey<LENGTH> {
         self.0.length()
     }
 
-    fn write(&self, ser: &mut crate::bytes_ser_de::Serializer) -> Result<usize, Self::Error> {
+    fn write(&self, ser: &mut Serializer) -> Result<usize, Self::Error> {
         self.0.write(ser)
     }
 
-    fn read(de: &mut crate::bytes_ser_de::Deserializer) -> Result<Self, Self::Error> {
+    fn read(de: &mut Deserializer) -> Result<Self, Self::Error> {
         de.read().map(Self)
     }
 }

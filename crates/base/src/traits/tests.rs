@@ -4,8 +4,9 @@
 use crate::{
     bytes_ser_de::test_serialization,
     traits::{
-        AbelianGroup, CyclicGroup, Field, Group, Monoid, Ring, Sampling, Zero, HASH, KEM, NIKE,
-        PKE, XOF,
+        asymmetric::{KEM, NIKE, PKE},
+        symmetric::{HASH, XOF},
+        AbelianGroup, CyclicGroup, Field, Group, Monoid, Ring, Sampling, Zero,
     },
     CsRng,
 };

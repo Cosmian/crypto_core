@@ -13,7 +13,7 @@ macro_rules! make_mlkem {
                     rand_core::CryptoRng,
                     zeroize::{Zeroize, ZeroizeOnDrop},
                 },
-                traits::{SeedableKEM, KEM},
+                traits::asymmetric::{SeedableKEM, KEM},
                 Secret, SymmetricKey,
             };
             use libcrux_ml_kem::$module;

@@ -17,9 +17,10 @@ path = "src/lib.rs"
 [features]
 default = ["macro"]
 macro = ["gensym"]
-test-utils = []
+test-utils = ["criterion"]
 
 [dependencies]
+criterion = { workspace = true, optional = true }
 gensym = { workspace = true, optional = true }
 getrandom = { workspace = true, features = ["sys_rng"] }
 leb128 = { workspace = true }

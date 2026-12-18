@@ -15,6 +15,11 @@ crate-type = ["lib", "staticlib"]
 name = "cosmian_libcrux_provider"
 path = "src/lib.rs"
 
+[[bench]]
+harness = false
+name = "benches"
+required-features = ["cosmian_crypto_base/test-utils"]
+
 [dependencies]
 cosmian_crypto_base = { path = "../base", version = "3.1.0"}
 libcrux-ml-kem = "0.0.12"
@@ -24,3 +29,4 @@ libcrux-traits = "0.0.10"
 
 [dev-dependencies]
 cosmian_crypto_base = { path = "../base", version = "3.1.0", features = ["test-utils"]}
+criterion = { workspace = true }
