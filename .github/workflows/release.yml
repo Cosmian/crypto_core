@@ -1,9 +1,10 @@
 ---
-name: Prepare a crate release
+name: Release a crate (Git-flow)
 
 on:
   workflow_dispatch:
     inputs:
+      # Keep this list and allowed-paths below in sync with the workspace crates.
       package:
         description: Crate to release
         required: true
@@ -29,7 +30,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: Cosmian/reusable_workflows/.github/workflows/release.yml@638eae9ed327f337d9b0295da49d745c93fe2dc7
+    uses: Cosmian/reusable_workflows/.github/workflows/release.yml@24022c036455ea6ef602cf537b3ca72ffb7eba9e # feat/shared-gitflow-release (#65): re-pin after merge
     with:
       old-version: ${{ inputs.old-version }}
       version: ${{ inputs.version }}
@@ -46,4 +47,4 @@ jobs:
         crates/rust_curve25519/Cargo.toml
         crates/rust_nist_ec/Cargo.toml
     secrets:
-      token: ${{ secrets.RELEASE_TOKEN }}
+      token: ${{ secrets.PAT_TOKEN }}

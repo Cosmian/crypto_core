@@ -30,28 +30,33 @@ def manifest_for(name):
     return matches[0]
 
 
-def check_unpublished(name, version):
+def index_path(name):
     # Crates.io sparse-index paths depend on the name length.
     if len(name) == 1:
-        path = f'1/{name}'
-    elif len(name) == 2:
-        path = f'2/{name}'
-    elif len(name) == 3:
-        path = f'3/{name[0]}/{name}'
-    else:
-        path = f'{name[:2]}/{name[2:4]}/{name}'
+        return f'1/{name}'
+    if len(name) == 2:
+        return f'2/{name}'
+    if len(name) == 3:
+        return f'3/{name[0]}/{name}'
+    return f'{name[:2]}/{name[2:4]}/{name}'
+
+
+def is_published(name, version):
     try:
         with urllib.request.urlopen(
-            f'https://index.crates.io/{path}', timeout=30
+            f'https://index.crates.io/{index_path(name)}', timeout=30
         ) as response:
             entries = response.read().decode('utf-8').splitlines()
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            return
+            return False
         raise
-    for entry in entries:
-        if json.loads(entry)['vers'] == version:
-            fail(f'{name} {version} already exists on crates.io')
+    return any(json.loads(entry)['vers'] == version for entry in entries)
+
+
+def check_unpublished(name, version):
+    if is_published(name, version):
+        fail(f'{name} {version} already exists on crates.io')
 
 
 def main():
@@ -70,8 +75,12 @@ def main():
         _, current = manifest_for(name)
         if current != version:
             fail(f'{name} is at {current}, not {version}')
+        # A rerun after a partial publication must not publish twice.
+        published = str(is_published(name, version)).lower()
         with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
-            output.write(f'package={name}\nversion={version}\n')
+            output.write(
+                f'package={name}\nversion={version}\npublished={published}\n'
+            )
         return
 
     name = os.environ['RELEASE_PACKAGE']
