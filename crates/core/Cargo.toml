@@ -32,8 +32,8 @@ cosmian_crypto_base = { path = "../base", version = "3.0" }
 tiny-keccak = { workspace = true, features = ["kmac", "sha3", "shake"], optional = true }
 
 [dev-dependencies]
-cosmian_openssl_provider = { path = "../openssl_provider", version = "1.0" }
-cosmian_rust_curve25519_provider = { path = "../rust_curve25519", version = "1.0" }
+cosmian_openssl_provider = { path = "../openssl_provider", version = "2.0" }
+cosmian_rust_curve25519_provider = { path = "../rust_curve25519", version = "2.0" }
 criterion = { workspace = true }
 
 [[bench]]

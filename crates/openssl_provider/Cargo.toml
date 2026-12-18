@@ -1,6 +1,6 @@
 [package]
 name = "cosmian_openssl_provider"
-version = "1.0.0"
+version = "2.0.0"
 description = "OpenSSL cryptographic provider."
 
 authors = { workspace = true }

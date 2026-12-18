@@ -38,6 +38,7 @@ This crate implements the cryptographic primitives (modern encryption and signat
 - [Key Derivation Function (KDF)](#key-derivation-function-kdf)
 - [Blake2 hashing](#blake2-hashing)
 - [Code documentation](#code-documentation)
+- [Releasing a crate](#releasing-a-crate)
 
 <!-- tocstop -->
 
@@ -793,3 +794,28 @@ cargo docs
 ```
 
 It is also available on [doc.rs](https://docs.rs/cosmian_crypto_core/latest/cosmian_crypto_core/).
+
+## Releasing a crate
+
+Run the **Release a crate (Git-flow)** workflow from `develop`, selecting one
+crate and entering its current and release versions. Enter the same version
+twice when the manifest is already prepared. For a version bump, update any
+incompatible workspace dependency constraints first.
+
+The workflow checks crates.io, tests and dry-runs publication before creating
+the release tag. The tag publishes only the selected crate: `vX.Y.Z` for
+`cosmian_crypto_core` and `<crate>/vX.Y.Z` for the other crates. Publish
+dependencies first, because `cargo publish` resolves the `path` + `version`
+dependencies (dev-dependencies included) on crates.io. For the current workspace
+the order is `cosmian_crypto_base`, then the providers (`cosmian_openssl_provider`,
+`cosmian_rust_curve25519_provider`, ...), then `cosmian_crypto_core`.
+
+The workflow uses the organization secret `PAT_TOKEN` (a personal access token,
+not `GITHUB_TOKEN`, so that the tag triggers the publication) whose owner can
+push to the protected branches. `CRATES_IO` (crates.io token allowed to publish
+the crates) must also be available to this repository.
+Runs for the same repository are queued, never cancelled. If a run fails after
+creating the release branch or the tag, fix the cause (push a fix to
+`release/X.Y.Z` if its CI failed) and run the workflow again with the same
+versions: it resumes and skips the steps already done. `main` must not contain
+commits that are absent from the release branch.
